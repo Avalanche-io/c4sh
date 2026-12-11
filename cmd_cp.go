@@ -435,8 +435,11 @@ func wrapManifestInSubpath(m *c4m.Manifest, sub string, srcDir *c4m.Entry) (*c4m
 	return wrapped, nil
 }
 
-// graftEntries copies block (entries in walk order, its top level at depth
-// 0) into m under the folder dstSub, "" for the root, as cp -R would:
+// graftEntries copies block (entries in walk order) into m under the folder
+// dstSub, "" for the root, as cp -R would:
+//   - The block's top level goes in directly under dstSub, whatever depth it
+//     had where it came from: a file copied out of a/b/c/ is a child of
+//     dstSub, not of a folder three levels below it.
 //   - Missing folders on the way to dstSub are created. The last one is the
 //     source folder's copy and takes srcDir's mode and stated time; the
 //     others, and the last one when srcDir is nil, have no source, so their
@@ -449,9 +452,15 @@ func wrapManifestInSubpath(m *c4m.Manifest, sub string, srcDir *c4m.Entry) (*c4m
 //
 // The block is copied first, so it may come from m itself.
 func graftEntries(m *c4m.Manifest, dstSub string, srcDir *c4m.Entry, block []*c4m.Entry) error {
+	// The copies are rebased so the block's top level is at depth 0.
+	// Through 1.0.26 a file copied into a c4m kept the right depth but went
+	// at the c4m's end, so it read back under the last folder; after
+	// placement was fixed it kept its source depth instead, so it read back
+	// in another folder, or replaced a file there.
 	copies := make([]*c4m.Entry, len(block))
 	for i, e := range block {
 		cp := *e
+		cp.Depth -= block[0].Depth
 		copies[i] = &cp
 	}
 	parent, err := ensureDirPath(m, dstSub, srcDir)

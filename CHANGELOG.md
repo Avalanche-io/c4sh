@@ -2,6 +2,17 @@
 
 ## 1.0.27 (unreleased)
 
+- ⚠ `c4sh cp src.c4m:DIR/FILE dst.c4m:DEST/` put the file in the wrong
+  place whenever the source file was below the source c4m's root. Through
+  1.0.26 the line went at the end of the destination c4m, so the file read
+  back under the destination's last folder (`zzz/d.txt` for `other/`).
+  On the 1.0.27 line before this fix it kept its source depth instead. It
+  then read back inside another folder, and `c4 patch` or `c4sh cp`
+  extracting the c4m could write its bytes over a different file of the
+  same name there. Both exited 0. The file is now written directly under
+  DEST, a file of the same name there is replaced as `cp -R` replaces it,
+  no other line changes, and the folders above it are re-derived. A file
+  at the source's root was always placed correctly.
 - ⚠ `c4sh rsync` sent the whole local store, including content the c4m
   does not name, and a pull fetched the whole remote store. A push now
   sends only the objects the c4m names (its files' content, and the
