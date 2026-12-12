@@ -2,6 +2,21 @@
 
 ## 1.0.27 (unreleased)
 
+- ⚠ `c4sh pool` and `c4sh ingest` take an object only when its bytes are
+  its C4 ID. A store whose object for a file held other bytes made pool
+  put them into the bundle under their own C4 ID, which the c4m names
+  nowhere, and report the bundle complete (rc 0); ingest then took them in
+  and reported success, and the gap first showed when extract.sh warned
+  that the file's object was missing. Now pool counts such an object as
+  missing, naming its path and C4 ID (rc 1), and keeps the wrong bytes out
+  of the bundle; ingest names every object the bundle's c4m needs that the
+  store still lacks afterwards (rc 1). The c4m copies (pool's into the
+  bundle, ingest's into the current folder) are written beside and
+  renamed, so an interrupted copy can't leave one cut short, and ingest no
+  longer replaces a different c4m of the same name already in the current
+  folder: it says so and fails, as cp refuses a destination c4m it can't
+  take.
+
 - ⚠ `c4sh cp X.c4m:FILE DEST`, which writes one file itself rather than
   through core's reconcile, now follows reconcile's rules. An entry with a
   null C4 ID (content the c4m doesn't know) leaves an existing DEST
