@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -14,14 +15,53 @@ import (
 	c4store "github.com/Avalanche-io/c4/store"
 )
 
-// loadManifest reads and decodes a c4m file.
+// loadManifest reads and decodes a c4m file. Every c4sh verb that reads
+// a c4m as a tree reads it here, so this is where one that names a base is
+// refused (baseError).
 func loadManifest(c4mPath string) (*c4m.Manifest, error) {
-	f, err := os.Open(c4mPath)
+	data, err := os.ReadFile(c4mPath)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	return c4m.NewDecoder(f).Decode()
+	if base, ok := namedBase(data); ok {
+		return nil, baseError{c4mPath, base}
+	}
+	return c4m.NewDecoder(bytes.NewReader(data)).Decode()
+}
+
+// namedBase reports the base a c4m's first line names: a bare C4 ID there
+// is an earlier description's, which the rest changes. The text is read,
+// not the decoded manifest: the decoder of c4sh's core does not record a
+// base under a chain of two or more sections.
+func namedBase(data []byte) (c4.ID, bool) {
+	line := data
+	if i := bytes.IndexByte(line, '\n'); i >= 0 {
+		line = line[:i]
+	}
+	line = bytes.TrimSpace(line)
+	if len(line) != 90 {
+		return c4.ID{}, false
+	}
+	id, err := c4.Parse(string(line))
+	if err != nil {
+		return c4.ID{}, false
+	}
+	return id, true
+}
+
+// baseError refuses a c4m whose first line names a base: the C4 ID of an
+// earlier description that the rest of the file changes. c4sh does not
+// read the base, so the rest is not the whole tree. Through 1.0.26 every
+// verb took it for the whole tree: cp to a folder removed the files only
+// the base holds, rc 0, and the verbs that rewrite a c4m saved it without
+// its base line.
+type baseError struct {
+	path string
+	base c4.ID
+}
+
+func (e baseError) Error() string {
+	return fmt.Sprintf("%s names a base (%s): its first line is an earlier description's C4 ID, which c4sh does not read, so the rest is not the whole tree; nothing was changed. Use a c4m that holds the whole tree instead", e.path, e.base)
 }
 
 // saveManifest atomically writes a manifest to a c4m file.

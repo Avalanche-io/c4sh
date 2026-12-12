@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -93,8 +94,12 @@ func cpRealToC4m(src, dst string) {
 		die("cp: store: %v", err)
 	}
 
-	// Load or create destination manifest
-	m, _ := loadManifest(dstC4m)
+	// Load or create destination manifest. One that names a base is
+	// refused, never rewritten as if it were the whole tree.
+	m, err := loadManifest(dstC4m)
+	if errors.As(err, new(baseError)) {
+		die("cp: %v", err)
+	}
 	if m == nil {
 		m = c4m.NewManifest()
 	}
@@ -257,7 +262,10 @@ func cpC4mToC4m(src, dst string) {
 	dstM := srcM
 	sameFile := srcC4m == dstC4m
 	if !sameFile {
-		dstM, _ = loadManifest(dstC4m)
+		dstM, err = loadManifest(dstC4m)
+		if errors.As(err, new(baseError)) {
+			die("cp: %v", err)
+		}
 		if dstM == nil {
 			dstM = c4m.NewManifest()
 		}
