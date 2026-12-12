@@ -5,13 +5,14 @@
 - ⚠ `c4sh cp x.c4m: DIR/` with a c4m whose first line names a base (an
   earlier description's C4 ID, as `c4 diff` writes) deleted the files only
   the base holds, exit 0, silently; with an empty store their bytes were
-  in no file and no store. That came with an earlier 1.0.27 change to how
-  cp extracts a folder; no released c4sh deletes there. Through 1.0.26 the
-  verbs that rewrite a c4m (cp into it, mv, mkdir, cp to another c4m)
-  saved such a file without its base line, so it described a smaller
-  tree, and ls, cat, pool and rsync showed or sent only what followed the
-  base. c4sh doesn't read a base, so every verb that reads a c4m as a tree
-  now refuses one, naming the base, before anything changes.
+  in no file and no store. That came with an unreleased change on the
+  1.0.27 line (427937d, how cp extracts a folder); no released c4sh
+  deletes there. Through 1.0.26 the verbs that rewrite a c4m (cp into it,
+  mv, mkdir, cp to another c4m) saved such a file without its base line,
+  so it described a smaller tree, and ls, cat, pool and rsync showed or
+  sent only what followed the base. c4sh doesn't read a base, so every
+  verb that reads a c4m as a tree now refuses one, naming the base, before
+  anything changes.
 
 - ⚠ `c4sh cp src.c4m:DIR/FILE dst.c4m:DEST/` put the file in the wrong
   place whenever the source file was below the source c4m's root. Through
