@@ -276,3 +276,48 @@ func TestCpOfOneFileWithANullModeKeepsTheExistingMode(t *testing.T) {
 		t.Errorf("bytes %q mode %v, want %q 0640", got, info.Mode().Perm(), "top\n")
 	}
 }
+
+// A null mode on a file that doesn't exist yet takes the platform default,
+// as the maintainer ruled (2026-11-03): what a plain os.Create gives under
+// this process's umask, which the c4sh it runs inherits. The entry is the
+// scan's, with its mode made null through the package's API.
+func TestCpOfOneFileWithANullModeCreatesWithThePlatformDefault(t *testing.T) {
+	r := newNullExtractRun(t)
+	probe := filepath.Join(r.dir, "default-mode-probe")
+	f, err := os.Create(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	pinfo, _ := os.Stat(probe)
+	want := pinfo.Mode().Perm()
+	if want == 0o600 {
+		t.Skip("under this umask the platform default is 0600, the writer's temp-file mode: nothing to tell apart")
+	}
+	m, err := c4m.NewDecoder(bytes.NewReader(mustRead(t, r.withIDs))).Decode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	findEntry(m, "top.txt").Mode = 0
+	b, err := c4m.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(lineOf(string(b), "top.txt"), "- ") {
+		t.Fatalf("top.txt's mode is not null:\n%s", b)
+	}
+	nullMode := filepath.Join(r.dir, "nullmode-create.c4m")
+	os.WriteFile(nullMode, b, 0o644)
+	dest := filepath.Join(r.dir, "created", "top.txt")
+	stderr, code := r.cp(t, nullMode, "top.txt", dest)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr)
+	}
+	info, err := os.Stat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(mustRead(t, dest)); got != "top\n" || info.Mode().Perm() != want {
+		t.Errorf("bytes %q mode %v, want %q and the platform default %v", got, info.Mode().Perm(), "top\n", want)
+	}
+}
