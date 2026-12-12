@@ -31,3 +31,13 @@ func findSystemCommand(cmd string) (string, error) {
 	}
 	return exec.LookPath(cmd)
 }
+
+// defaultFileMode is the mode os.Create gives a new file in this process:
+// 0666 less the umask. The umask is read once, at start, before anything
+// else runs (reading it means setting it, so it is put straight back). A
+// file cp creates from a null mode takes it, the platform default.
+var defaultFileMode = func() os.FileMode {
+	m := syscall.Umask(0)
+	syscall.Umask(m)
+	return 0o666 &^ os.FileMode(m)
+}()

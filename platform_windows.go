@@ -47,3 +47,9 @@ func findSystemCommand(cmd string) (string, error) {
 	}
 	return exec.LookPath(cmd)
 }
+
+// defaultFileMode is the mode os.Create gives a new file. Windows has no
+// umask and keeps no permission bits beyond read-only: a new file is
+// writable, which Go reports as 0666. A file cp creates from a null mode
+// takes it, the platform default.
+const defaultFileMode os.FileMode = 0o666

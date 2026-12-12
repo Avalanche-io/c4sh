@@ -752,10 +752,13 @@ func doExtractEntry(store interface {
 	}
 	defer rc.Close()
 
-	// A null mode never overwrites: an existing file keeps its own.
+	// A null mode never overwrites: an existing file keeps its own. A file
+	// it creates takes the platform default, as os.Create would give it.
 	var keepMode os.FileMode
 	if info, err := os.Stat(dstPath); err == nil && e.Mode.Perm() == 0 {
 		keepMode = info.Mode().Perm()
+	} else if e.Mode.Perm() == 0 {
+		keepMode = defaultFileMode
 	}
 
 	dw, err := c4store.NewDurableWriter(dstPath)
