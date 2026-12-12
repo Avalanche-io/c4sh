@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
+	errs "errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -37,7 +40,11 @@ func runIngest(args []string) {
 		die("ingest: %v\nSet C4_STORE or run: c4 id -s (to create a store)", err)
 	}
 
-	// Walk pool store and copy missing objects
+	// Walk pool store and copy missing objects. Each is read through a
+	// check of its bytes against its C4 ID: bytes that are not it fail the
+	// copy, so nothing enters the store under another ID. Through 1.0.26
+	// they went in under their own ID and counted as copied.
+	checked := c4store.NewValidating(poolStore)
 	var copied, skipped, errors int
 	walkTreeStore(poolStorePath, func(id c4.ID) {
 		if localStore.Has(id) {
@@ -45,7 +52,7 @@ func runIngest(args []string) {
 			return
 		}
 
-		rc, err := poolStore.Open(id)
+		rc, err := checked.Open(id)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "c4sh: ingest: read %s: %v\n", id, err)
 			errors++
@@ -54,7 +61,11 @@ func runIngest(args []string) {
 		defer rc.Close()
 
 		if _, err := localStore.Put(rc); err != nil {
-			fmt.Fprintf(os.Stderr, "c4sh: ingest: store %s: %v\n", id, err)
+			if errs.Is(err, c4store.ErrInvalidID) {
+				fmt.Fprintf(os.Stderr, "c4sh: ingest: %s: the bundle's bytes are not this C4 ID; not taken in\n", id)
+			} else {
+				fmt.Fprintf(os.Stderr, "c4sh: ingest: store %s: %v\n", id, err)
+			}
 			errors++
 			return
 		}
@@ -68,8 +79,26 @@ func runIngest(args []string) {
 		if !e.IsDir() && strings.HasSuffix(e.Name(), ".c4m") {
 			src := filepath.Join(bundleDir, e.Name())
 			dst := e.Name()
+			// Every object the c4m needs must now be in the store: one the
+			// bundle lacked (or held wrong bytes for) is named.
+			errors += reportUnheld(src, localStore)
+			// A c4m of that name already here is kept: the same bytes need
+			// no copy, and different ones are never replaced (as cp refuses
+			// a destination c4m it can't take). Through 1.0.26 it was
+			// replaced, silently.
+			if here, err := os.ReadFile(dst); err == nil {
+				there, rerr := os.ReadFile(src)
+				if rerr == nil && bytes.Equal(here, there) {
+					manifests = append(manifests, dst)
+					continue
+				}
+				fmt.Fprintf(os.Stderr, "c4sh: ingest: %s: a different c4m of that name is already here; not replaced\n", dst)
+				errors++
+				continue
+			}
 			if err := copyFile(src, dst); err != nil {
 				fmt.Fprintf(os.Stderr, "c4sh: ingest: copy %s: %v\n", e.Name(), err)
+				errors++
 			} else {
 				manifests = append(manifests, dst)
 			}
@@ -91,6 +120,45 @@ func runIngest(args []string) {
 	if errors > 0 {
 		osExit(1)
 	}
+}
+
+// reportUnheld names each object the c4m at file needs (file content, a
+// folder listed without its children, a range's ID list and frames) that
+// the store does not hold, and returns how many. A c4m that can't be read
+// counts as one.
+func reportUnheld(file string, s c4store.Store) int {
+	m, err := loadManifest(file)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "c4sh: ingest: %s: %v\n", file, err)
+		return 1
+	}
+	n := 0
+	seen := make(map[c4.ID]bool)
+	need := func(id c4.ID, name string) {
+		if id.IsNil() || seen[id] {
+			return
+		}
+		seen[id] = true
+		if !s.Has(id) {
+			fmt.Fprintf(os.Stderr, "c4sh: ingest: missing %s %s: not in the bundle\n", name, id)
+			n++
+		}
+	}
+	for _, e := range m.Entries {
+		if e.C4ID.IsNil() {
+			continue
+		}
+		if poolNeedsObject(m, e) {
+			need(e.C4ID, strings.TrimSuffix(m.EntryPath(e), "/"))
+		}
+		if e.IsSequence {
+			dir := path.Dir(m.EntryPath(e))
+			for _, f := range rangeFrames(m, e, s) {
+				need(f.C4ID, path.Join(dir, f.Name))
+			}
+		}
+	}
+	return n
 }
 
 // walkTreeStore walks a TreeStore directory, calling fn for each C4 ID found.
