@@ -223,12 +223,15 @@ func cpC4mToReal(src, dst string) {
 	subM := cpSubManifest(m, entries)
 
 	// Use reconcile to materialize the manifest to the directory.
-	// The store implements reconcile.ContentSource (Has + Open).
-	r := reconcile.New(reconcile.WithSource(store))
+	// The store implements reconcile.ContentSource (Has + Open); kept
+	// serves bytes from files in dst that the plan would have moved.
+	kept := keptFiles{}
+	r := reconcile.New(reconcile.WithSource(store), reconcile.WithSource(kept))
 	plan, err := r.Plan(subM, dst)
 	if err != nil {
 		die("cp: reconcile plan: %v", err)
 	}
+	removeNothing(plan, kept)
 	if !plan.IsComplete() {
 		// Report missing content but continue with what we have.
 		for _, mid := range plan.Missing {
@@ -269,6 +272,61 @@ func loadDestination(path string) (*c4m.Manifest, error) {
 		return c4m.NewManifest(), nil
 	}
 	return nil, fmt.Errorf("%s: %w; nothing was written", path, err)
+}
+
+// removeNothing makes reconcile's plan a copy. Reconcile plans to make dst
+// equal to the c4m: it removes every file and folder in dst the c4m does
+// not name, and where one of those files holds bytes a created file needs,
+// it moves it to that name instead. cp writes what the source names and
+// removes nothing, as cp -R does: a file the c4m names replaces the one of
+// that name, and everything else in dst stays. So removals are dropped, and
+// a move becomes a create that copies from where the file is (verified
+// against its C4 ID as it is copied). A move only ever takes its bytes from
+// a path the c4m does not name, so no create writes over a file another
+// create copies from.
+func removeNothing(plan *reconcile.Plan, kept keptFiles) {
+	ops := plan.Operations[:0]
+	for _, op := range plan.Operations {
+		switch op.Type {
+		case reconcile.OpRemove, reconcile.OpRmdir:
+			continue
+		case reconcile.OpMove:
+			kept[op.ContentID] = op.SrcPath
+			op.Type = reconcile.OpCreate
+			op.SrcPath = ""
+		}
+		ops = append(ops, op)
+	}
+	plan.Operations = ops
+}
+
+// keptFiles is a content source over files in the destination that stay
+// where they are: C4 ID to path. Every byte read from one is checked
+// against the ID as it is written.
+type keptFiles map[c4.ID]string
+
+func (k keptFiles) Has(id c4.ID) bool {
+	_, ok := k.ContentPath(id)
+	return ok
+}
+
+func (k keptFiles) Open(id c4.ID) (io.ReadCloser, error) {
+	p, ok := k.ContentPath(id)
+	if !ok {
+		return nil, os.ErrNotExist
+	}
+	return os.Open(p)
+}
+
+func (k keptFiles) ContentPath(id c4.ID) (string, bool) {
+	p, ok := k[id]
+	if !ok {
+		return "", false
+	}
+	if info, err := os.Stat(p); err != nil || !info.Mode().IsRegular() {
+		return "", false
+	}
+	return p, true
 }
 
 // cpC4mToC4m copies entries between c4m files. No content I/O — just
