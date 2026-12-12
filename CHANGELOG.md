@@ -2,16 +2,20 @@
 
 ## 1.0.27 (unreleased)
 
-- ⚠ `c4sh cp x.c4m: DIR/` with a c4m whose first line names a base (an
-  earlier description's C4 ID, as `c4 diff` writes) deleted the files only
-  the base holds, exit 0, silently; with an empty store their bytes were
-  in no file and no store. That came with an unreleased change on the
-  1.0.27 line (427937d, how cp extracts a folder); no released c4sh
-  deletes there. Through 1.0.26 the verbs that rewrite a c4m (cp into it,
-  mv, mkdir, cp to another c4m) saved such a file without its base line,
+- ⚠ A c4m whose first line names a base (an earlier description's C4 ID,
+  as `c4 diff` writes) holds only the changes after it. Released c4sh
+  takes one section over a base for the whole tree and `cp x.c4m: DIR/`
+  removes what only the base names, exit 0, silently, when the section
+  names two or more entries; with an empty store their bytes are in no
+  file and no store. A one-entry section was copied as a single file until
+  427937d (unreleased), which treats it as a folder like any other. The
+  form `c4 diff` 1.0.26 writes, ending with the new state's bare C4 ID,
+  was refused by the decoder ("empty patch section"); the form without it,
+  as `c4 diff` 1.0.27 writes, was not. The verbs that rewrite a c4m (cp
+  into it, mv, mkdir, cp to another c4m) saved one without its base line,
   so it described a smaller tree, and ls, cat, pool and rsync showed or
-  sent only what followed the base. c4sh doesn't read a base, so every
-  verb that reads a c4m as a tree now refuses one, naming the base, before
+  sent only what follows the base. c4sh doesn't read a base, so every verb
+  that reads a c4m as a tree now refuses one, naming the base, before
   anything changes.
 
 - ⚠ `c4sh cp src.c4m:DIR/FILE dst.c4m:DEST/` put the file in the wrong
