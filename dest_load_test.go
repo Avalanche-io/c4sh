@@ -119,6 +119,32 @@ func TestCpRefusesADestinationC4mThatDoesNotDecode(t *testing.T) {
 			})
 		}
 	}
+	// A good c4m cut short by its last 40 bytes, as `head -c -40` (GNU)
+	// leaves it: the decoder's own error is what the refusal carries.
+	short := good[:len(good)-40]
+	_, shortErr := c4m.NewDecoder(strings.NewReader(short)).Decode()
+	if shortErr == nil {
+		t.Fatal("the decoder accepts the c4m cut short by 40 bytes")
+	}
+	for _, form := range forms {
+		t.Run(form.name+", cut short by 40 bytes", func(t *testing.T) {
+			dest := strings.ReplaceAll("short-"+strings.Fields(form.name)[1]+".c4m", ":", "")
+			p := filepath.Join(r.dir, dest)
+			os.WriteFile(p, []byte(short), 0o644)
+			stderr, code := r.run(t, env, form.args(dest)...)
+			if code == 0 {
+				t.Errorf("c4sh %v: exit 0", form.args(dest))
+			}
+			if now, _ := os.ReadFile(p); !bytes.Equal(now, []byte(short)) {
+				t.Errorf("the destination c4m changed:\nbefore:\n%s\nafter:\n%s", short, now)
+			}
+			for _, want := range []string{dest, shortErr.Error()} {
+				if !strings.Contains(stderr, want) {
+					t.Errorf("the refusal does not say %q:\n%s", want, stderr)
+				}
+			}
+		})
+	}
 	// Controls: a destination that does not exist is created; a good one is
 	// merged into.
 	for _, form := range forms {
