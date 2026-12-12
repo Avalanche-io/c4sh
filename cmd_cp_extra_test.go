@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -176,7 +177,10 @@ func TestDoExtractEntry_RegularFile(t *testing.T) {
 	}
 }
 
-func TestDoExtractEntry_EmptyFile(t *testing.T) {
+// A null C4 ID is content the c4m doesn't know: nothing is created (as
+// core's reconcile), and that is reported as unknownContent. Through 1.0.26
+// this test asserted an empty file was created.
+func TestDoExtractEntry_NullIDCreatesNothing(t *testing.T) {
 	te := newTestEnv(t)
 
 	e := &c4m.Entry{
@@ -189,16 +193,13 @@ func TestDoExtractEntry_EmptyFile(t *testing.T) {
 	}
 
 	dstPath := filepath.Join(te.dir, "out", "empty.txt")
-	if err := doExtractEntry(te.store, e, dstPath); err != nil {
-		t.Fatalf("doExtractEntry empty: %v", err)
+	err := doExtractEntry(te.store, e, dstPath)
+	var u unknownContent
+	if !errors.As(err, &u) || u.exists {
+		t.Fatalf("doExtractEntry null ID: %v, want unknownContent for a path that does not exist", err)
 	}
-
-	info, err := os.Stat(dstPath)
-	if err != nil {
-		t.Fatalf("stat empty: %v", err)
-	}
-	if info.Size() != 0 {
-		t.Errorf("empty file size = %d, want 0", info.Size())
+	if _, err := os.Lstat(dstPath); err == nil {
+		t.Error("a file was created for a null C4 ID")
 	}
 }
 
@@ -287,7 +288,10 @@ func TestDoExtractEntry_CreateFails(t *testing.T) {
 	}
 }
 
-func TestDoExtractEntry_EmptyFileCreateFails(t *testing.T) {
+// A null C4 ID over an existing file leaves it exactly as it is (as core's
+// reconcile). Through 1.0.26 this test was "EmptyFileCreateFails", which
+// relied on a null ID being created as an empty file.
+func TestDoExtractEntry_NullIDLeavesAnExistingFile(t *testing.T) {
 	te := newTestEnv(t)
 
 	e := &c4m.Entry{
@@ -299,16 +303,15 @@ func TestDoExtractEntry_EmptyFileCreateFails(t *testing.T) {
 		// C4ID is nil
 	}
 
-	// Create a read-only directory so os.Create fails
-	roDir := filepath.Join(te.dir, "readonly_empty")
-	os.MkdirAll(roDir, 0755)
-	os.Chmod(roDir, 0555)
-	t.Cleanup(func() { os.Chmod(roDir, 0755) })
-
-	dstPath := filepath.Join(roDir, "empty.txt")
+	dstPath := filepath.Join(te.dir, "empty.txt")
+	os.WriteFile(dstPath, []byte("mine\n"), 0600)
 	err := doExtractEntry(te.store, e, dstPath)
-	if err == nil {
-		t.Fatal("expected error when create fails for empty file")
+	var u unknownContent
+	if !errors.As(err, &u) || !u.exists {
+		t.Fatalf("doExtractEntry null ID: %v, want unknownContent for an existing path", err)
+	}
+	if b, _ := os.ReadFile(dstPath); string(b) != "mine\n" {
+		t.Errorf("the existing file changed: %q", b)
 	}
 }
 

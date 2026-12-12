@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha512"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"github.com/Avalanche-io/c4/c4m"
 	"github.com/Avalanche-io/c4/reconcile"
 	"github.com/Avalanche-io/c4/scan"
+	c4store "github.com/Avalanche-io/c4/store"
 	"github.com/Avalanche-io/c4sh/internal/ctx"
 )
 
@@ -197,7 +199,12 @@ func cpC4mToReal(src, dst string) {
 		if di, err := os.Stat(dst); err == nil && di.IsDir() {
 			dstPath = filepath.Join(dst, target.Name)
 		}
-		if err := doExtractEntry(store, target, dstPath); err != nil {
+		err := doExtractEntry(store, target, dstPath)
+		if errors.As(err, new(unknownContent)) {
+			fmt.Fprintf(os.Stderr, "c4sh: cp: %v\n", err)
+			return
+		}
+		if err != nil {
 			die("cp: %v", err)
 		}
 		return
@@ -713,24 +720,30 @@ func storeFile(store interface{ Put(io.Reader) (c4.ID, error) }, path string) (c
 	return store.Put(f)
 }
 
-// doExtractEntry extracts a single file entry from the store to disk.
-// Returns an error instead of printing to stderr.
+// doExtractEntry extracts a single file entry from the store to disk,
+// following core's reconcile, which writes every other extract.
+//
+// A null C4 ID is content the c4m doesn't know, and reconcile plans
+// nothing for it ("cannot create without a C4 ID", reconcile/plan.go): an
+// existing file is left exactly as it is and none is created. That is
+// reported as unknownContent, which is not a failure. Through 1.0.26 an
+// existing file was truncated to 0 bytes and a missing one created empty.
+//
+// Otherwise the bytes are written beside dstPath by core's DurableWriter,
+// hashed as they pass, and published (synced, then renamed over dstPath)
+// only when they are the entry's C4 ID. Bytes from the store that are not
+// (other bytes, or too few) leave dstPath as it was, and the error names
+// the object. Through 1.0.26 dstPath was truncated first and whatever the
+// store returned was written into it.
 func doExtractEntry(store interface {
 	Open(c4.ID) (io.ReadCloser, error)
 }, e *c4m.Entry, dstPath string) error {
+	if e.C4ID.IsNil() {
+		_, err := os.Lstat(dstPath)
+		return unknownContent{path: dstPath, exists: err == nil}
+	}
 	if err := os.MkdirAll(filepath.Dir(dstPath), 0755); err != nil {
 		return err
-	}
-
-	if e.C4ID.IsNil() {
-		// Empty file — create it with correct mode
-		f, err := os.Create(dstPath)
-		if err != nil {
-			return err
-		}
-		f.Close()
-		setFileMetadata(dstPath, e)
-		return nil
 	}
 
 	rc, err := store.Open(e.C4ID)
@@ -739,17 +752,50 @@ func doExtractEntry(store interface {
 	}
 	defer rc.Close()
 
-	out, err := os.Create(dstPath)
+	// A null mode never overwrites: an existing file keeps its own.
+	var keepMode os.FileMode
+	if info, err := os.Stat(dstPath); err == nil && e.Mode.Perm() == 0 {
+		keepMode = info.Mode().Perm()
+	}
+
+	dw, err := c4store.NewDurableWriter(dstPath)
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, rc); err != nil {
-		out.Close()
+	h := sha512.New()
+	if _, err := io.Copy(dw, io.TeeReader(rc, h)); err != nil {
+		dw.Abort()
+		return fmt.Errorf("write %s: %v; it was left as it was", dstPath, err)
+	}
+	var got c4.ID
+	copy(got[:], h.Sum(nil))
+	if got != e.C4ID {
+		dw.Abort()
+		return fmt.Errorf("the store's object %s does not hold those bytes (it read as %s); %s was left as it was", e.C4ID, got, dstPath)
+	}
+	if err := dw.Close(); err != nil {
 		return fmt.Errorf("write %s: %v", dstPath, err)
 	}
-	out.Close()
+	if keepMode != 0 {
+		os.Chmod(dstPath, keepMode)
+	}
 	setFileMetadata(dstPath, e)
 	return nil
+}
+
+// unknownContent is an entry with a null C4 ID that cp leaves alone: its
+// content is unknown in the c4m, so an existing file is not changed and a
+// missing one is not created. It is reported, and is not a failure.
+type unknownContent struct {
+	path   string
+	exists bool
+}
+
+func (u unknownContent) Error() string {
+	if u.exists {
+		return fmt.Sprintf("%s: its content is unknown in the c4m (null C4 ID), so it is left as it is", u.path)
+	}
+	return fmt.Sprintf("%s: its content is unknown in the c4m (null C4 ID), so it is not created", u.path)
 }
 
 // setFileMetadata applies mode and timestamp from a c4m entry to a real file.
