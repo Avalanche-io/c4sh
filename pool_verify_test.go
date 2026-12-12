@@ -222,6 +222,16 @@ func TestPoolAndIngestOfASoundStore(t *testing.T) {
 	if !bytes.Equal(mustRead(t, filepath.Join(bundle, "x.c4m")), mustRead(t, r.c4mPath)) {
 		t.Error("the bundle's x.c4m is not the source byte for byte")
 	}
+	// Its mode is what os.Create gave the copy before: the platform default.
+	probe := filepath.Join(r.dir, "mode-probe")
+	if f, err := os.Create(probe); err == nil {
+		f.Close()
+		want, _ := os.Stat(probe)
+		got, _ := os.Stat(filepath.Join(bundle, "x.c4m"))
+		if got.Mode().Perm() != want.Mode().Perm() {
+			t.Errorf("the bundle's x.c4m is %v, want the platform default %v", got.Mode().Perm(), want.Mode().Perm())
+		}
+	}
 	if _, err := c4m.NewDecoder(bytes.NewReader(mustRead(t, filepath.Join(bundle, "x.c4m")))).Decode(); err != nil {
 		t.Errorf("the bundle's x.c4m: %v", err)
 	}
