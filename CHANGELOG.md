@@ -52,6 +52,33 @@
   that reads a c4m as a tree now refuses one, naming the base, before
   anything changes.
 
+- ⚠ `c4sh mv X.c4m:DIR/FILE X.c4m:OTHER/` put the file in the wrong place,
+  and could move other files the command never named. Through 1.0.26 it
+  wrote the moved entry under the source folder's parent, not under OTHER,
+  and left the source folder's line where it was, followed by whatever
+  came after it in the c4m. Measured on the Homebrew c4sh 1.0.26, each
+  result materialised with `c4 patch` 1.0.26, `mv X.c4m:shots/s010/a.exr
+  X.c4m:docs/`, rc 0, nothing printed:
+  - on a c4m of `docs/readme.txt`, `shots/s010/a.exr`, `shots/s010/b.exr`:
+    the result holds `shots/a.exr` (not `docs/a.exr`), `shots/s010/b.exr`
+    and `docs/readme.txt`;
+  - on the same tree with a sibling folder after it, `shots/s020/c.exr`
+    (and `top.exr`): the result holds `shots/a.exr`,
+    **`shots/s020/b.exr`** (b.exr, never named, now reads back under the
+    sibling folder), `shots/s020/c.exr`, `docs/readme.txt` and `top.exr`,
+    with `shots/s010/` empty.
+  The moved entry now goes directly under OTHER, every other line keeps
+  its place, and the folders above both are re-derived: on both trees the
+  result holds `docs/a.exr`, `docs/readme.txt` and `shots/s010/b.exr`
+  (and on the second, `shots/s020/c.exr` and `top.exr`).
+- ⚠ `c4sh rm -rf X.c4m:DIR/` removed nothing and reported success. Through
+  1.0.26 a `c4m:path` argument wasn't resolved: measured on the Homebrew
+  c4sh 1.0.26, `rm -rf X.c4m:shots/s010/` on the two c4m files above exited
+  0, printed nothing, and left the c4m byte for byte as it was. It now
+  removes the folder and everything under it from the c4m and re-derives
+  the folders above it (`docs/readme.txt` alone on the first tree). A path
+  that isn't there is refused, naming it (rc 1), except with `-f`, which
+  ignores it as `rm -f` ignores a missing file.
 - ⚠ `c4sh cp src.c4m:DIR/FILE dst.c4m:DEST/` put the file in the wrong
   place whenever the source file was below the source c4m's root. Through
   1.0.26 the line went at the end of the destination c4m, so the file read
