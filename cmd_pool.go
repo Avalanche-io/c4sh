@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -84,6 +85,11 @@ func poolManifest(m *c4m.Manifest, src c4store.Store, c4mPath, outDir string) (p
 
 	var res poolResult
 	seen := make(map[c4.ID]bool)
+	// Objects are read through a check of their bytes against the C4 ID
+	// asked for: bytes that are not it fail the copy, so nothing enters
+	// the bundle under another ID. Through 1.0.26 they went in under
+	// their own ID and the object was counted as copied.
+	checked := c4store.NewValidating(src)
 
 	// bundle copies one object into the bundle's store, or counts it
 	// missing under name (its path in the c4m).
@@ -96,7 +102,7 @@ func poolManifest(m *c4m.Manifest, src c4store.Store, c4mPath, outDir string) (p
 			res.Skipped++
 			return nil
 		}
-		rc, err := src.Open(id)
+		rc, err := checked.Open(id)
 		if err != nil {
 			res.Missing++
 			res.MissingEntries = append(res.MissingEntries, name+" "+id.String())
@@ -104,6 +110,11 @@ func poolManifest(m *c4m.Manifest, src c4store.Store, c4mPath, outDir string) (p
 		}
 		defer rc.Close()
 		if _, err := dst.Put(rc); err != nil {
+			if errors.Is(err, c4store.ErrInvalidID) {
+				res.Missing++
+				res.MissingEntries = append(res.MissingEntries, name+" "+id.String()+" (the store's bytes are not this C4 ID)")
+				return nil
+			}
 			return fmt.Errorf("store %s: %v", id, err)
 		}
 		res.Copied++
@@ -214,7 +225,9 @@ func rangeFrames(m *c4m.Manifest, e *c4m.Entry, src c4store.Store) []*c4m.Entry 
 // folder's listing.
 var emptyID = c4.Identify(strings.NewReader(""))
 
-// copyFile copies a regular file.
+// copyFile copies a regular file: written beside dst, synced, and renamed
+// over it, so dst is either the whole copy or as it was. Through 1.0.26 it
+// truncated dst first, so an interrupted copy left it empty or cut short.
 func copyFile(src, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
 		return err
@@ -225,16 +238,37 @@ func copyFile(src, dst string) error {
 	}
 	defer in.Close()
 
-	out, err := os.Create(dst)
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".c4sh-copy-*")
 	if err != nil {
 		return err
 	}
-	defer out.Close()
-
-	if _, err := io.Copy(out, in); err != nil {
+	tmpPath := tmp.Name()
+	if _, err := io.Copy(tmp, in); err != nil {
+		tmp.Close()
+		os.Remove(tmpPath)
 		return err
 	}
-	return out.Sync()
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		os.Remove(tmpPath)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmpPath)
+		return err
+	}
+	// The mode os.Create gave: an existing dst's own, else the platform
+	// default.
+	mode := defaultFileMode
+	if info, err := os.Stat(dst); err == nil {
+		mode = info.Mode().Perm()
+	}
+	os.Chmod(tmpPath, mode)
+	if err := os.Rename(tmpPath, dst); err != nil {
+		os.Remove(tmpPath)
+		return err
+	}
+	return nil
 }
 
 // writeExtractScript generates a portable shell script that materializes
