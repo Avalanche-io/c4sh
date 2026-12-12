@@ -244,3 +244,35 @@ func TestCpOfOneFileWritesItsBytesModeAndTime(t *testing.T) {
 		t.Errorf("left in the folder: %v", extra)
 	}
 }
+
+// A null mode never overwrites: written over an existing file, the file
+// keeps its own mode, as it did when cp wrote into it in place. The entry
+// is the scan's, with its mode made null through the package's API.
+func TestCpOfOneFileWithANullModeKeepsTheExistingMode(t *testing.T) {
+	r := newNullExtractRun(t)
+	m, err := c4m.NewDecoder(bytes.NewReader(mustRead(t, r.withIDs))).Decode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	findEntry(m, "top.txt").Mode = 0
+	b, err := c4m.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(lineOf(string(b), "top.txt"), "- ") {
+		t.Fatalf("top.txt's mode is not null:\n%s", b)
+	}
+	nullMode := filepath.Join(r.dir, "nullmode.c4m")
+	os.WriteFile(nullMode, b, 0o644)
+	dest := filepath.Join(r.dir, "top.txt")
+	os.WriteFile(dest, []byte("old\n"), 0o640)
+	os.Chmod(dest, 0o640)
+	stderr, code := r.cp(t, nullMode, "top.txt", dest)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr)
+	}
+	info, _ := os.Stat(dest)
+	if got := string(mustRead(t, dest)); got != "top\n" || info.Mode().Perm() != 0o640 {
+		t.Errorf("bytes %q mode %v, want %q 0640", got, info.Mode().Perm(), "top\n")
+	}
+}
