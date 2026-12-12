@@ -29,24 +29,49 @@ func loadManifest(c4mPath string) (*c4m.Manifest, error) {
 	return c4m.NewDecoder(bytes.NewReader(data)).Decode()
 }
 
-// namedBase reports the base a c4m's first line names: a bare C4 ID there
-// is an earlier description's, which the rest changes. The text is read,
-// not the decoded manifest: the decoder of c4sh's core does not record a
-// base under a chain of two or more sections.
+// namedBase reports the base a c4m names: the C4 ID on its first line that
+// counts, as core's decoder finds it. That is the first line that isn't
+// blank (spaces only) and isn't an inline range ID list (a run of whole C4
+// IDs longer than one), when it is a bare C4 ID; the ID is parsed with
+// core's own parser.
+//
+// This is c4sh reading c4m text itself, which it otherwise never does. It
+// is here only because the decoder in c4sh's pinned core has no answer to
+// give under a chain: after the second section it returns a manifest with
+// Base empty. Where the decoder does record a base, this agrees with it
+// (TestNamedBaseAgreesWithTheDecoder). At the pin move to a core whose
+// decoder refuses or resolves every based c4m (core #232), this is replaced
+// by the decoder's own answer.
 func namedBase(data []byte) (c4.ID, bool) {
-	line := data
-	if i := bytes.IndexByte(line, '\n'); i >= 0 {
-		line = line[:i]
+	for _, raw := range bytes.Split(data, []byte("\n")) {
+		line := bytes.TrimSpace(raw)
+		if len(line) == 0 || inlineIDList(line) {
+			continue
+		}
+		if len(line) != 90 {
+			return c4.ID{}, false
+		}
+		id, err := c4.Parse(string(line))
+		if err != nil {
+			return c4.ID{}, false
+		}
+		return id, true
 	}
-	line = bytes.TrimSpace(line)
-	if len(line) != 90 {
-		return c4.ID{}, false
+	return c4.ID{}, false
+}
+
+// inlineIDList reports whether line is a run of two or more whole C4 IDs:
+// a folded range's ID list, which the decoder skips as it looks for a base.
+func inlineIDList(line []byte) bool {
+	if len(line) <= 90 || len(line)%90 != 0 {
+		return false
 	}
-	id, err := c4.Parse(string(line))
-	if err != nil {
-		return c4.ID{}, false
+	for i := 0; i < len(line); i += 90 {
+		if _, err := c4.Parse(string(line[i : i+90])); err != nil {
+			return false
+		}
 	}
-	return id, true
+	return true
 }
 
 // baseError refuses a c4m whose first line names a base: the C4 ID of an
