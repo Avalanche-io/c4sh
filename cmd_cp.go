@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,14 +95,10 @@ func cpRealToC4m(src, dst string) {
 		die("cp: store: %v", err)
 	}
 
-	// Load or create destination manifest. One that names a base is
-	// refused, never rewritten as if it were the whole tree.
-	m, err := loadManifest(dstC4m)
-	if errors.As(err, new(baseError)) {
+	// Load the destination c4m, or create it only if it does not exist.
+	m, err := loadDestination(dstC4m)
+	if err != nil {
 		die("cp: %v", err)
-	}
-	if m == nil {
-		m = c4m.NewManifest()
 	}
 
 	if !info.IsDir() {
@@ -247,6 +244,26 @@ func cpC4mToReal(src, dst string) {
 	}
 }
 
+// loadDestination loads the c4m cp writes into. Only a c4m that does not
+// exist is created, empty. Any other error refuses, before anything is
+// written: one that names a base (baseError), and one that exists but does
+// not decode, whose error names the file and the line and field the
+// decoder stopped at. Through 1.0.26 every error but a base's was dropped
+// and the destination was written over with a c4m holding only what was
+// copied in.
+func loadDestination(path string) (*c4m.Manifest, error) {
+	m, err := loadManifest(path)
+	switch {
+	case err == nil:
+		return m, nil
+	case errors.As(err, new(baseError)):
+		return nil, err
+	case errors.Is(err, fs.ErrNotExist):
+		return c4m.NewManifest(), nil
+	}
+	return nil, fmt.Errorf("%s: %w; nothing was written", path, err)
+}
+
 // cpC4mToC4m copies entries between c4m files. No content I/O — just
 // manifest text manipulation. Content IDs stay the same.
 func cpC4mToC4m(src, dst string) {
@@ -262,12 +279,9 @@ func cpC4mToC4m(src, dst string) {
 	dstM := srcM
 	sameFile := srcC4m == dstC4m
 	if !sameFile {
-		dstM, err = loadManifest(dstC4m)
-		if errors.As(err, new(baseError)) {
+		dstM, err = loadDestination(dstC4m)
+		if err != nil {
 			die("cp: %v", err)
-		}
-		if dstM == nil {
-			dstM = c4m.NewManifest()
 		}
 	}
 
