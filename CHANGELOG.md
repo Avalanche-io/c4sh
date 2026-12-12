@@ -2,6 +2,14 @@
 
 ## 1.0.27 (unreleased)
 
+- ⚠ `c4sh cp` into a destination c4m that exists but does not decode (`cp
+  X.c4m: DEST.c4m:`, `cp FILE DEST.c4m:`) wrote over it, in every released
+  c4sh, with a c4m holding only what was copied in: rc 0, nothing said,
+  and everything DEST described gone. cp now creates a destination c4m
+  only when it does not exist; one that does not decode is refused before
+  anything is written, naming the file and the line and field the decoder
+  stopped at.
+
 - ⚠ A c4m whose first line names a base (an earlier description's C4 ID,
   as `c4 diff` writes) holds only the changes after it. Released c4sh
   takes one section over a base for the whole tree and `cp x.c4m: DIR/`
