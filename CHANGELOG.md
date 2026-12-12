@@ -2,6 +2,17 @@
 
 ## 1.0.27 (unreleased)
 
+- ⚠ `c4sh cp X.c4m:FILE DEST`, which writes one file itself rather than
+  through core's reconcile, now follows reconcile's rules. An entry with a
+  null C4 ID (content the c4m doesn't know) leaves an existing DEST
+  exactly as it is and creates none, rc 0, with a line on stderr naming
+  the path; every released c4sh truncated an existing DEST to 0 bytes, or
+  created an empty one, silently. And the bytes are written beside DEST,
+  checked against the entry's C4 ID, synced and renamed over it: a store
+  returning other or fewer bytes leaves DEST as it was and names the
+  object, where released c4sh truncated DEST first and wrote whatever the
+  store returned, rc 0.
+
 - ⚠ `c4sh cp` into a destination c4m that exists but does not decode (`cp
   X.c4m: DEST.c4m:`, `cp FILE DEST.c4m:`) wrote over it, in every released
   c4sh, with a c4m holding only what was copied in: rc 0, nothing said,
