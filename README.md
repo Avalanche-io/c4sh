@@ -86,9 +86,9 @@ you want — c4sh does not modify your prompt automatically.
 PS1='\u@\h \w$(__c4sh_context) $ '
 
 # Produces:
-#   joshua@host ~/projects $              (normal)
-#   joshua@host ~/projects c4 myfile:/ $  (in c4m root)
-#   joshua@host ~/projects c4 myfile:/src/ $  (in c4m subdir)
+#   alice@host ~/projects $               (normal)
+#   alice@host ~/projects c4 myfile:/ $   (in c4m root)
+#   alice@host ~/projects c4 myfile:/src/ $   (in c4m subdir)
 ```
 
 ```zsh
@@ -106,15 +106,15 @@ the current path within it. It appears only when you're inside a c4m.
 
 ```bash
 ~/projects $ pvd
-/Users/joshua/projects           # outside c4m: same as pwd
+/home/alice/projects             # outside c4m: same as pwd
 
 ~/projects $ cd project.c4m
 ~/projects c4 project:/ $ pvd
-/Users/joshua/projects/project.c4m:/    # inside c4m: full resolvable path
+/home/alice/projects/project.c4m:/      # inside c4m: full resolvable path
 
 ~/projects c4 project:/ $ cd src
 ~/projects c4 project:/src/ $ pvd
-/Users/joshua/projects/project.c4m:/src/
+/home/alice/projects/project.c4m:/src/
 ```
 
 The output is a valid c4m colon path that other c4sh commands understand.
@@ -122,25 +122,25 @@ The output is a valid c4m colon path that other c4sh commands understand.
 
 ### What gets wrapped
 
-| Command | In c4m context | Outside context |
-|---------|---------------|-----------------|
-| `cd` | Navigate within c4m; `cd ..` from root exits | Normal `cd` |
-| `ls` | List c4m entries; `-li` shows C4 IDs | Your normal `ls` (with aliases) |
-| `cat` | Stream content from store by C4 ID | Your normal `cat` (preserves bat alias) |
-| `cp` | Copy across the c4m boundary | Normal `cp` |
-| `mv` | Rename c4m entries | Normal `mv` |
-| `rm` | Remove c4m entries | Normal `rm` |
-| `mkdir` | Create directory entries | Normal `mkdir` |
-| `pvd` | Full c4m colon path | Same as `pwd` |
+| Command | In c4m context                               | Outside context                         |
+| ------- | -------------------------------------------- | --------------------------------------- |
+| `cd`    | Navigate within c4m; `cd ..` from root exits | Normal `cd`                             |
+| `ls`    | List c4m entries; `-li` shows C4 IDs         | Your normal `ls` (with aliases)         |
+| `cat`   | Stream content from store by C4 ID           | Your normal `cat` (preserves bat alias) |
+| `cp`    | Copy across the c4m boundary                 | Normal `cp`                             |
+| `mv`    | Rename c4m entries                           | Normal `mv`                             |
+| `rm`    | Remove c4m entries                           | Normal `rm`                             |
+| `mkdir` | Create directory entries                     | Normal `mkdir`                          |
+| `pvd`   | Full c4m colon path                          | Same as `pwd`                           |
 
 ### ls flags in c4m context
 
-| Flag | Effect |
-|------|--------|
-| `-l` | Long format: mode, size, date, name |
+| Flag  | Effect                                                                        |
+| ----- | ----------------------------------------------------------------------------- |
+| `-l`  | Long format: mode, size, date, name                                           |
 | `-li` | Long format with C4 IDs (right-aligned on terminal, canonical c4m when piped) |
-| `-a` | Include hidden entries |
-| `-1` | One entry per line |
+| `-a`  | Include hidden entries                                                        |
+| `-1`  | One entry per line                                                            |
 
 `ls -li | grep` outputs canonical c4m entry format — parseable, greppable,
 and usable as input to other c4 tools.
@@ -250,20 +250,20 @@ looks for it, flat or split; a remote with no store yet gets a new one.
 
 ## Commands
 
-| Command | What it does | Needs store? |
-|---------|-------------|:---:|
-| `cd` | Enter or navigate within a c4m file | no |
-| `ls` | List c4m entries (`-l` long, `-a` hidden, `-1` one-per-line) | no |
-| `cat` | Stream content from store by C4 ID | yes |
-| `cp` | Copy across the boundary; multi-destination supported | yes* |
-| `mv` | Move or rename entries | no |
-| `rm` | Remove entries (`-rf` for directories) | no |
-| `mkdir` | Create directory entries (`-p` for parents) | no |
-| `pool` | Bundle c4m + store objects for transport | yes |
-| `ingest` | Absorb a bundle into local store | yes |
-| `rsync` | Sync a c4m and the content it names over ssh | yes |
-| `shell-init` | Output shell integration script | no |
-| `version` | Print c4sh version | no |
+| Command      | What it does                                                 | Needs store? |
+| ------------ | ------------------------------------------------------------ | :----------: |
+| `cd`         | Enter or navigate within a c4m file                          |      no      |
+| `ls`         | List c4m entries (`-l` long, `-a` hidden, `-1` one-per-line) |      no      |
+| `cat`        | Stream content from store by C4 ID                           |     yes      |
+| `cp`         | Copy across the boundary; multi-destination supported        |     yes*     |
+| `mv`         | Move or rename entries                                       |      no      |
+| `rm`         | Remove entries (`-rf` for directories)                       |      no      |
+| `mkdir`      | Create directory entries (`-p` for parents)                  |      no      |
+| `pool`       | Bundle c4m + store objects for transport                     |     yes      |
+| `ingest`     | Absorb a bundle into local store                             |     yes      |
+| `rsync`      | Sync a c4m and the content it names over ssh                 |     yes      |
+| `shell-init` | Output shell integration script                              |      no      |
+| `version`    | Print c4sh version                                           |      no      |
 
 \* `cp` between two c4m files (c4m-to-c4m) does not need the store.
 
