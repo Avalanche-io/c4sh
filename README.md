@@ -157,6 +157,7 @@ cp ./project/ project.c4m:
 
 # Extract: c4m → real
 # Pulls content from the store by C4 ID, writes files to disk.
+# Like cp -R, it removes nothing: what is already in ./workspace/ stays.
 cp project.c4m:shots/010/ ./workspace/
 
 # Rearrange: c4m → c4m

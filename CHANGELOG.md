@@ -2,6 +2,17 @@
 
 ## 1.0.27 (unreleased)
 
+- ⚠ `c4sh cp X.c4m: DIR/` onto a folder that already exists writes what X
+  names and removes nothing, as `cp -R` does: a file X names replaces the
+  file of that name (its old bytes are not kept, as with `cp -R`), and
+  every other file and folder in DIR stays. Released c4sh handed a c4m
+  naming two or more entries to reconcile, which made DIR equal to it:
+  every file and folder X does not name was removed, exit 0, silently,
+  with no copy kept; and a file in DIR holding the bytes of one X names
+  was moved to that name rather than copied. A one-entry c4m was copied as
+  a single file until 427937d (unreleased), which made it a folder like
+  any other, and so made it remove too.
+
 - ⚠ `c4sh cp X.c4m:FILE DEST`, which writes one file itself rather than
   through core's reconcile, now follows reconcile's rules. An entry with a
   null C4 ID (content the c4m doesn't know) leaves an existing DEST
