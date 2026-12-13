@@ -2,6 +2,16 @@
 
 ## 1.0.27 (unreleased)
 
+- ⚠ `eval "$(c4sh shell-init)"` broke a shell running `set -u` (nounset).
+  Through 1.0.26 it loaded, but every wrapper (`ls`, `cat`, `cp`, `mv`,
+  `rm`, `mkdir`) stopped with "C4_CONTEXT: unbound variable" (exit 127)
+  outside a c4m and after leaving one, and the prompt helper printed the
+  same error, in bash and zsh alike. On the 1.0.27 line before this fix,
+  loading itself failed: bash on `ZSH_VERSION`, zsh on `aliases[cat]`.
+  Every variable the script may find unset is now read guarded
+  (`${C4_CONTEXT:-}`, `${ZSH_VERSION:-}`, `${aliases[cat]:-}`), so it works
+  the same with or without `set -u`.
+
 - ⚠ `c4sh cp` of one path from inside a c4m, with content the store
   lacks, reported success. Through 1.0.26, `c4sh cp X.c4m:FILE DEST`,
   `c4sh cp X.c4m:SUB/ DIR/` and `c4sh cp X.c4m: DIR/` with a one-entry c4m
