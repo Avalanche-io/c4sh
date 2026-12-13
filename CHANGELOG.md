@@ -37,6 +37,26 @@
   `command cat` prints its text". The name is never put inside the
   command.
 
+- ⚠ `c4sh cp DIR/ X.c4m:` with something under DIR that can't be read
+  reported success. Measured on 1.0.26 (x/a.txt readable, x/u.txt mode
+  000): `c4sh cp x/ y.c4m:` printed "c4sh: cp: u.txt: open …: permission
+  denied" and exited 0, and y.c4m left u.txt out.
+  `c4sh cp x/ y.c4m: copy/` exited 0 silently, and
+  neither copy/ nor y.c4m had u.txt; an unlistable folder and a link were
+  left out the same way. A file the store refused (a read-only store)
+  printed the error, exited 0 and wrote y.c4m empty. On the 1.0.27 line
+  before this change, the single-destination form wrote u.txt as a null
+  entry, exit 0, silently, and a store refusal left a y.c4m naming content
+  the store lacked, exit 0. Now each form refuses as `c4 patch SRC/ DEST/`
+  does: exit 2, naming what couldn't be read (the first five, then how many
+  more), with nothing stored and no destination touched ("c4sh: cp: x/: 1
+  file couldn't be read: u.txt; y.c4m is untouched"). The multi-destination
+  form checks every file opens and every folder lists before it writes
+  anything. A file that can't be stored leaves the c4m unwritten after the
+  store pass ("… couldn't be stored as scanned …"). Links in the
+  multi-destination form are still left out; that is core's
+  `reconcile.Distribute`, to be fixed there.
+
 - ⚠ `eval "$(c4sh shell-init)"` broke a shell running `set -u` (nounset).
   Through 1.0.26 it loaded, but every wrapper (`ls`, `cat`, `cp`, `mv`,
   `rm`, `mkdir`) stopped with "C4_CONTEXT: unbound variable" (exit 127)

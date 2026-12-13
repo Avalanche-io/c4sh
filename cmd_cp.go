@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/Avalanche-io/c4"
@@ -127,6 +128,13 @@ func cpRealToC4m(src, dst string) {
 		if err != nil {
 			die("cp: scan: %v", err)
 		}
+		// A file the scan couldn't read is refused before anything is
+		// stored or written, as c4 patch SRC/ DEST/ refuses it: the c4m
+		// would describe a tree it doesn't hold. Through 1.0.26 the file
+		// was dropped and its folder kept the values that counted it, exit
+		// 0; on the 1.0.27 line before this it was written as a null
+		// entry, exit 0, silently.
+		refuseUntaken(src, dstC4m+" is untouched", untakenFiles(scanned), "couldn't be read")
 
 		// Every entry is kept exactly as the scan describes it, links
 		// included, so the capture is what c4 id gives for the same tree
@@ -136,6 +144,7 @@ func cpRealToC4m(src, dst string) {
 		// described no tree that exists. The scanned manifest is in walk
 		// order, so the entries are a block to graft.
 		var block []*c4m.Entry
+		var unstored []string
 		for _, e := range scanned.Entries {
 			cp := *e // shallow copy
 			block = append(block, &cp)
@@ -147,13 +156,24 @@ func cpRealToC4m(src, dst string) {
 			// target's. A link to a folder opens to no content.
 			relPath := scanned.EntryPath(e)
 			absPath := filepath.Join(src, filepath.FromSlash(relPath))
-			if fi, sErr := os.Stat(absPath); sErr != nil || !fi.Mode().IsRegular() {
+			fi, sErr := os.Stat(absPath)
+			if sErr == nil && !fi.Mode().IsRegular() {
 				continue
 			}
-			if _, sErr := storeFile(store, absPath); sErr != nil {
+			if sErr == nil {
+				_, sErr = storeFile(store, absPath)
+			}
+			if sErr != nil {
 				fmt.Fprintf(os.Stderr, "c4sh: cp: %s: %v\n", relPath, sErr)
+				unstored = append(unstored, relPath)
 			}
 		}
+		// A file that couldn't be stored as scanned (gone, changed or
+		// unreadable since the scan) leaves the c4m unwritten, after the
+		// pass has stored what it could: the c4m would name content the
+		// store lacks. Through 1.0.26 the c4m was saved, exit 0.
+		sort.Strings(unstored)
+		refuseUntaken(src, dstC4m+" is untouched", unstored, "couldn't be stored as scanned")
 		// A folder the copy creates for the source takes the source's
 		// observed mode and time.
 		srcDir := &c4m.Entry{Name: info.Name() + "/", Mode: info.Mode(), Timestamp: info.ModTime().UTC()}
@@ -165,6 +185,88 @@ func cpRealToC4m(src, dst string) {
 	if err := saveManifest(dstC4m, m); err != nil {
 		die("cp: %v", err)
 	}
+}
+
+// untakenFiles lists, sorted, the files a full scan recorded with a null
+// C4 ID: ones it couldn't read. The rule is c4 id's (cmd/c4 untakenFiles):
+// a folder, a folded sequence and a link carry no content of their own.
+func untakenFiles(m *c4m.Manifest) []string {
+	var paths []string
+	for path, e := range c4m.EntryPaths(m.Entries) {
+		if e.IsDir() || e.IsSequence || e.Target != "" || !e.C4ID.IsNil() {
+			continue
+		}
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	return paths
+}
+
+// refuseUntaken refuses a copy from src, with exit 2, when files under it
+// couldn't be taken, naming them (the first five, then how many more) and
+// saying what was left untouched. It returns when paths is empty. The
+// wording is c4 patch SRC/ DEST/'s.
+func refuseUntaken(src, untouched string, paths []string, why string) {
+	if len(paths) == 0 {
+		return
+	}
+	const shown = 5
+	list := strings.Join(paths, ", ")
+	if len(paths) > shown {
+		list = fmt.Sprintf("%s, and %d more", strings.Join(paths[:shown], ", "), len(paths)-shown)
+	}
+	noun, one := "files", "file"
+	for _, p := range paths {
+		if strings.HasSuffix(p, "/") {
+			noun, one = "entries", "entry"
+			break
+		}
+	}
+	if len(paths) == 1 {
+		noun = one
+	}
+	fmt.Fprintf(os.Stderr, "c4sh: cp: %s: %d %s %s: %s; %s\n", withSlash(src), len(paths), noun, why, list, untouched)
+	osExit(2)
+}
+
+// unreadableUnder lists, sorted, what under root can't be read: each
+// regular file that won't open, and each folder that won't list (ending in
+// a slash). Opening reads nothing. Links and other entries that aren't
+// regular files are not opened.
+func unreadableUnder(root string) []string {
+	var bad []string
+	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		rel, rErr := filepath.Rel(root, path)
+		if rErr != nil {
+			rel = path
+		}
+		rel = filepath.ToSlash(rel)
+		if err != nil {
+			if d != nil && d.IsDir() {
+				bad = append(bad, rel+"/")
+			} else {
+				bad = append(bad, rel)
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		f, oErr := os.Open(path)
+		if oErr != nil {
+			bad = append(bad, rel)
+			return nil
+		}
+		f.Close()
+		return nil
+	})
+	sort.Strings(bad)
+	return bad
+}
+
+// withSlash gives a folder path ending in exactly one slash.
+func withSlash(p string) string {
+	return strings.TrimRight(p, "/") + "/"
 }
 
 // cpC4mToReal extracts content from a c4m file to the real filesystem.
@@ -371,6 +473,13 @@ func cpMultiDest(src string, dests []string) {
 	if !info.IsDir() {
 		die("cp: multi-dest requires a directory source")
 	}
+
+	// Every file under the source must open and every folder must list
+	// before any destination is touched: reconcile.Distribute skips what
+	// it can't read without a word, so each destination would hold a tree
+	// the source doesn't. Through 1.0.26 such a file or folder was left out
+	// of every destination and of the c4m, exit 0, silently.
+	refuseUntaken(src, "no destination was touched", unreadableUnder(src), "couldn't be read")
 
 	// Classify destinations and build reconcile targets.
 	type c4mDest struct {
