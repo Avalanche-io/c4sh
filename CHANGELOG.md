@@ -2,6 +2,14 @@
 
 ## 1.0.27 (unreleased)
 
+- ⚠ `c4sh cp` of one path from inside a c4m, with content the store
+  lacks, reported success. Through 1.0.26, `c4sh cp X.c4m:FILE DEST`,
+  `c4sh cp X.c4m:SUB/ DIR/` and `c4sh cp X.c4m: DIR/` with a one-entry c4m
+  printed "c4sh: cp: content not found for NAME (C4 ID)" and exited 0,
+  having written nothing. Now each exits 1, naming the missing C4 ID, with
+  nothing written (427937d). A c4m naming several entries was already
+  refused with exit 1.
+
 - ⚠ `c4sh pool` and `c4sh ingest` take an object only when its bytes are
   its C4 ID. A store whose object for a file held other bytes made pool
   put them into the bundle under their own C4 ID, which the c4m names
