@@ -324,6 +324,13 @@ func cpC4mToReal(src, dst string) {
 	// Build a sub-manifest from the resolved entries for reconcile.
 	subM := cpSubManifest(m, entries)
 
+	// A kind change (a file in dst where the c4m has a folder of that name,
+	// or a folder where it has a file) is refused before anything is
+	// written. cp keeps no copy of what it removes, so replacing the one
+	// with the other would remove the user's file or folder with no copy
+	// kept.
+	refuseKindChanges(subM, dst)
+
 	// Use reconcile to materialize the manifest to the directory. Content
 	// comes from dst itself first, then the store, as c4 patch reads it:
 	// the planner counts a file dst already holds as available, so dst
@@ -386,6 +393,35 @@ func loadDestination(path string) (*c4m.Manifest, error) {
 		return c4m.NewManifest(), nil
 	}
 	return nil, fmt.Errorf("%s: %w; nothing was written", path, err)
+}
+
+// refuseKindChanges ends the run, rc 1, before anything is written, when dst
+// holds a file (or link) where m has a folder of that name, or a folder where
+// m has a file or link. Each such path is named, up to five.
+func refuseKindChanges(m *c4m.Manifest, dst string) {
+	var clash []string
+	for _, e := range m.Entries {
+		rel := strings.TrimSuffix(m.EntryPath(e), "/")
+		fi, err := os.Lstat(filepath.Join(dst, filepath.FromSlash(rel)))
+		if err != nil {
+			continue
+		}
+		switch {
+		case e.IsDir() && !fi.IsDir():
+			clash = append(clash, rel+": a file is there where the c4m has a folder")
+		case !e.IsDir() && fi.IsDir():
+			clash = append(clash, rel+": a folder is there where the c4m has a file")
+		}
+	}
+	if len(clash) == 0 {
+		return
+	}
+	more := ""
+	if len(clash) > 5 {
+		more = fmt.Sprintf(" (and %d more)", len(clash)-5)
+		clash = clash[:5]
+	}
+	die("cp: %s: %s%s; cp keeps no copy of what it would replace, so nothing was written", dst, strings.Join(clash, "; "), more)
 }
 
 // cpC4mToC4m copies entries between c4m files. No content I/O — just
