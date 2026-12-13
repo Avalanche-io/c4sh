@@ -2,6 +2,64 @@
 
 ## 1.0.27 (unreleased)
 
+- ⚠ `c4sh cp X.c4m: DIR/` where DIR holds a file at a name the c4m gives a
+  folder, or a folder at a name it gives a file. Measured on the Homebrew
+  c4sh 1.0.26: each such copy printed errors ("mkdir …: not a directory",
+  "rename …: file exists") and exited 0, with DIR left half-copied (the
+  rest of the c4m written, the file still where the folder belongs). A
+  folder at the exact name of a file in the c4m lost its contents. Where
+  the names differ only as the volume folds them, by case (`X/` and `x`)
+  or by Unicode normalization (NFC and NFD `café`), the folder was kept
+  and the error printed, exit 0. Now each is refused before anything is
+  written, exit 1, with DIR as it was: "c4sh: cp: DIR/: sub: a file is
+  there where the c4m has a folder; cp keeps no copy of what it would
+  replace, so nothing was written", and the same for a folder where the
+  c4m has a file. That is how `cp -R` treats both ("Not a directory", "Is
+  a directory"). Names a volume folds are found as it folds them (#50).
+
+- ⚠ `c4sh cp X.c4m: DIR/` into a folder holding a subfolder c4sh can't list
+  removed DIR's other files, exit 0, silently (Homebrew c4sh 1.0.26: the
+  file DIR held beside the unlistable folder was gone afterwards). Now it
+  is refused, exit 1, with nothing written: "c4sh: cp: DIR/: failed to read
+  directory …: permission denied; nothing was written" (#50).
+
+- ⚠ `c4sh cp X.c4m: DIR/` copying a file DIR already holds to a new name,
+  with the content in no store, didn't write it. On the Homebrew c4sh
+  1.0.26 it printed "create DIR/b.txt: file does not exist" and exited 0,
+  with `b.txt` never written. DIR is now read as a source of content
+  ahead of the store, as `c4 patch` reads it, so `b.txt` is written. Moves,
+  swaps and rotations of names DIR holds lose nothing with an empty store;
+  content in neither DIR nor the store is still refused, with nothing
+  written (#50).
+
+- ⚠ `c4sh cp DIR/ X.c4m: COPY/`, a capture and a copy in one command, left
+  out every symbolic link, exit 0, silently: on the Homebrew c4sh 1.0.26,
+  a folder holding `a.txt` and `link -> a.txt` gave a COPY/ holding only
+  `a.txt` and an X.c4m of one line. Now the link is copied and recorded
+  (#50).
+
+- ⚠ `c4sh cp X.c4m: DIR/` of a c4m carrying a folder by reference (its line
+  and C4 ID, with no children listed, as `c4 cat` of a folder's listing
+  writes it) built that folder empty, exit 0, on the Homebrew c4sh 1.0.26,
+  with its listing in the store. Now the folder is built from its listing;
+  with the listing in no store the copy is refused, exit 1, with nothing
+  written (#50).
+
+- A folder dated inside the epoch second is written `-` (null) by
+  `c4sh cp DIR/ X.c4m:`. The Homebrew c4sh 1.0.26 wrote a folder dated
+  0.5 s after the epoch as `1970-01-01T00:00:00Z`, and a folder dated
+  exactly at the epoch with its newest file's time (`2021-01-01T00:00:00Z`
+  over a file from 2021), as core 1.0.26's `c4 id` does. A folder's time is
+  its own and is never taken from what it holds. The C4 IDs of the folders
+  above such a folder change (#50).
+
+- Not changed: `c4sh cp X.c4m: DIR/` onto an existing folder still makes it
+  equal the c4m, removing DIR's files that the c4m doesn't name, and keeps
+  no copy of them. That default is held for the maintainer (#50).
+
+- With c4sh #50, c4sh builds against core's 1.0.27 line (eb66e1e). The
+  entries above marked (#50) are what that brings to `c4sh cp`.
+
 - ⚠ `cd` reported success when it failed, and entered a c4m c4sh can't
   read. Through 1.0.26 the shell function was `eval "$(command c4sh cd
   "$@")"`: when c4sh cd failed (`cd nope.c4m`, "not found"; `cd nope/`
@@ -54,8 +112,9 @@
   form checks every file opens and every folder lists before it writes
   anything. A file that can't be stored leaves the c4m unwritten after the
   store pass ("… couldn't be stored as scanned …"). Links in the
-  multi-destination form are still left out; that is core's
-  `reconcile.Distribute`, to be fixed there.
+  multi-destination form were still left out by core's
+  `reconcile.Distribute` when this landed; with core's 1.0.27 line they
+  are copied (see the entry for #50 above).
 
 - ⚠ `eval "$(c4sh shell-init)"` broke a shell running `set -u` (nounset).
   Through 1.0.26 it loaded, but every wrapper (`ls`, `cat`, `cp`, `mv`,
