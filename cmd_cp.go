@@ -324,9 +324,24 @@ func cpC4mToReal(src, dst string) {
 	// Build a sub-manifest from the resolved entries for reconcile.
 	subM := cpSubManifest(m, entries)
 
-	// Use reconcile to materialize the manifest to the directory.
+	// Use reconcile to materialize the manifest to the directory. Content
+	// comes from dst itself first, then the store, as c4 patch reads it:
+	// the planner counts a file dst already holds as available, so dst
+	// must be a source too. Through 1.0.26 only the store was, and a copy
+	// of a file dst held to a new name failed at apply ("file does not
+	// exist"). A file the scan can't read is recorded with a null C4 ID
+	// and serves nothing.
+	opts := []reconcile.Option{}
+	if di, err := os.Stat(dst); err == nil && di.IsDir() {
+		current, err := scan.Dir(dst, scan.WithMode(scan.ModeFull))
+		if err != nil {
+			die("cp: %s: %v; nothing was written", dst, err)
+		}
+		opts = append(opts, reconcile.WithSource(reconcile.NewDirSource(current, dst)))
+	}
 	// The store implements reconcile.ContentSource (Has + Open).
-	r := reconcile.New(reconcile.WithSource(store))
+	opts = append(opts, reconcile.WithSource(store))
+	r := reconcile.New(opts...)
 	plan, err := r.Plan(subM, dst)
 	if err != nil {
 		die("cp: reconcile plan: %v", err)
