@@ -2,6 +2,13 @@
 
 ## 1.0.27 (unreleased)
 
+- README: with shell-init loaded, a `.c4m` file is a folder to `ls`,
+  `cd` and `cat` alike, outside a c4m context too, so `cat X.c4m` is
+  refused as `cat` of a folder is. The "What gets wrapped" table said that
+  outside a context `cat` is your normal `cat`; it now says that column is
+  for arguments that aren't c4m files, and that `command cat X.c4m` prints
+  a c4m file's text.
+
 - ⚠ `eval "$(c4sh shell-init)"` broke a shell running `set -u` (nounset).
   Through 1.0.26 it loaded, but every wrapper (`ls`, `cat`, `cp`, `mv`,
   `rm`, `mkdir`) stopped with "C4_CONTEXT: unbound variable" (exit 127)

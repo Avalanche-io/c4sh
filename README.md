@@ -133,6 +133,14 @@ The output is a valid c4m colon path that other c4sh commands understand.
 | `mkdir` | Create directory entries                     | Normal `mkdir`                          |
 | `pvd`   | Full c4m colon path                          | Same as `pwd`                           |
 
+"Outside context" is for arguments that aren't c4m files. With shell-init
+loaded, a `.c4m` file is a folder to `ls`, `cd` and `cat` alike, in a c4m
+context or not: an argument ending in `.c4m`, or holding a `:`, goes to
+c4sh. `ls X.c4m` lists its entries, `cd X.c4m` enters it, and `cat X.c4m`
+is refused as `cat` refuses a folder ("is a c4m file, not a content
+file"). To print a c4m file's text, use `command cat X.c4m`; `c4 id X.c4m`
+prints its canonical form.
+
 ### ls flags in c4m context
 
 | Flag  | Effect                                                                        |
