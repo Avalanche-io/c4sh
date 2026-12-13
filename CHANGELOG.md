@@ -2,6 +2,16 @@
 
 ## 1.0.27 (unreleased)
 
+- ⚠ Every c4sh verb that rewrites a c4m (`mv`, `rm`, `mkdir`, `cp` into a
+  c4m) left it at mode 0600, and replaced a read-only one. Measured on the
+  Homebrew c4sh 1.0.26: a c4m at 0644 came back 0600 after `mv`, `mkdir`
+  or `cp` into it, so an edit made a shared c4m unreadable to its group
+  and others; a c4m c4sh created (`cp FILE new.c4m:`, `cp DIR/ new.c4m:`)
+  was 0600 too; and a c4m at 0444 was replaced, exit 0, and came back
+  0600. An edited c4m now keeps its own mode, a new one gets the mode a
+  shell's `>` gives (0666 less the umask), and a c4m that can't be written
+  is refused, exit 1, naming it, and left exactly as it was.
+
 - README: with shell-init loaded, a `.c4m` file is a folder to `ls`,
   `cd` and `cat` alike, outside a c4m context too, so `cat X.c4m` is
   refused as `cat` of a folder is. The "What gets wrapped" table said that

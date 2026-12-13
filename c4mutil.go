@@ -89,8 +89,23 @@ func (e baseError) Error() string {
 	return fmt.Sprintf("%s names a base (%s): its first line is an earlier description's C4 ID, which c4sh does not read, so the rest is not the whole tree; nothing was changed. Use a c4m that holds the whole tree instead", e.path, e.base)
 }
 
-// saveManifest atomically writes a manifest to a c4m file.
+// saveManifest atomically writes a manifest to a c4m file: beside it, then
+// renamed over it. An existing c4m keeps its own mode and a new one gets
+// the mode os.Create gives (defaultFileMode); through 1.0.26 both came out
+// 0600, the temporary file's mode, so any edit made a shared c4m unreadable
+// to its group and others. A c4m that can't be written is refused and left
+// as it was; through 1.0.26 a read-only c4m was replaced, since a rename
+// needs only its folder writable, and came out 0600.
 func saveManifest(c4mPath string, m *c4m.Manifest) error {
+	mode := defaultFileMode
+	if info, err := os.Stat(c4mPath); err == nil {
+		mode = info.Mode().Perm()
+		f, err := os.OpenFile(c4mPath, os.O_WRONLY, 0)
+		if err != nil {
+			return fmt.Errorf("%s can't be written (%v); it was left as it was", c4mPath, err)
+		}
+		f.Close()
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(c4mPath), ".c4sh-*.c4m")
 	if err != nil {
 		return err
@@ -109,8 +124,15 @@ func saveManifest(c4mPath string, m *c4m.Manifest) error {
 		return err
 	}
 	tmp.Close()
-
-	return os.Rename(tmpPath, c4mPath)
+	if err := os.Chmod(tmpPath, mode); err != nil {
+		os.Remove(tmpPath)
+		return err
+	}
+	if err := os.Rename(tmpPath, c4mPath); err != nil {
+		os.Remove(tmpPath)
+		return err
+	}
+	return nil
 }
 
 // openStore opens the configured content store.
