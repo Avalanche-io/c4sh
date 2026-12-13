@@ -161,6 +161,8 @@ mount point. Content crosses the boundary via `cp`:
 ```bash
 # Capture: real → c4m
 # Walks the tree, computes C4 IDs, stores content, writes c4m entries.
+# A file it can't read stops it before anything is stored or written
+# (exit 2, naming the file).
 cp ./project/ project.c4m:
 
 # Extract: c4m → real
@@ -185,7 +187,9 @@ cp /mnt/card/ today.c4m: /mnt/shuttle/ /mnt/backup/
 One read of the source produces two real copies and a c4m file with
 cryptographic verification for every file. This replaces the typical on-set
 workflow of copying to each destination separately and then running a
-checksum pass.
+checksum pass. Before anything is written, every file is opened and every
+folder listed; one that can't be stops the copy with no destination
+touched (exit 2, naming it).
 
 ## Navigate and edit
 
@@ -300,6 +304,9 @@ from either tool.
 - Commands inside c4m context silently ignore unrecognized flags.
 - `mv` and `rm` re-derive the folders above an edit, but a link to a
   folder keeps the C4 ID it had when it was captured.
+- The multi-destination copy (`cp DIR/ X.c4m: DIR2/`) leaves links out of
+  every destination and of the c4m; the single-destination capture keeps
+  them.
 
 ## Design Decisions
 
