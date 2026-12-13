@@ -42,11 +42,11 @@ func runCat(args []string) {
 
 		// Bare .c4m or extension-free c4m reference
 		if strings.HasSuffix(arg, ".c4m") {
-			fmt.Fprintf(os.Stderr, "c4sh: cat: %s: is a c4m file, not a content file; to print its text: command cat %s\n", arg, arg)
+			fmt.Fprintf(os.Stderr, "c4sh: cat: %s: is a c4m file, not a content file; `command cat` prints its text\n", arg)
 			osExit(1)
 		}
 		if _, err := os.Stat(arg + ".c4m"); err == nil {
-			fmt.Fprintf(os.Stderr, "c4sh: cat: %s: is a c4m file, not a content file; to print its text: command cat %s.c4m\n", arg, arg)
+			fmt.Fprintf(os.Stderr, "c4sh: cat: %s: %s.c4m is a c4m file, not a content file; `command cat` prints its text\n", arg, arg)
 			osExit(1)
 		}
 

@@ -10,8 +10,10 @@
   a c4m file's text.
 
 - `cat X.c4m` names the way out: "c4sh: cat: X.c4m: is a c4m file, not a
-  content file; to print its text: command cat X.c4m" (and `command cat
-  NAME.c4m` for a NAME whose NAME.c4m exists).
+  content file; `command cat` prints its text". For a NAME whose NAME.c4m
+  exists: "c4sh: cat: NAME: NAME.c4m is a c4m file, not a content file;
+  `command cat` prints its text". The name is never put inside the
+  command.
 
 - ⚠ `eval "$(c4sh shell-init)"` broke a shell running `set -u` (nounset).
   Through 1.0.26 it loaded, but every wrapper (`ls`, `cat`, `cp`, `mv`,
