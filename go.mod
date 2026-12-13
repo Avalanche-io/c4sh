@@ -3,7 +3,7 @@ module github.com/Avalanche-io/c4sh
 go 1.25.0
 
 require (
-	github.com/Avalanche-io/c4 v1.0.27-0.20261213102404-d7357b61929c
+	github.com/Avalanche-io/c4 v1.0.27-0.20261213112625-3e8bf4dffb1f
 	github.com/mattn/go-isatty v0.0.20
 	golang.org/x/term v0.41.0
 )
