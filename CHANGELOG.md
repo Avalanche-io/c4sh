@@ -17,8 +17,9 @@
   `c4sh cp X.c4m:SUB/ DIR/` and `c4sh cp X.c4m: DIR/` with a one-entry c4m
   printed "c4sh: cp: content not found for NAME (C4 ID)" and exited 0,
   having written nothing. Now each exits 1, naming the missing C4 ID, with
-  nothing written (427937d). A c4m naming several entries was already
-  refused with exit 1.
+  nothing written (427937d). With content missing, a c4m naming several
+  entries was already refused with exit 1; a write that failed was not
+  (the `c4sh cp X.c4m: DIR/` entry for #16 below).
 
 - ⚠ `c4sh pool` and `c4sh ingest` take an object only when its bytes are
   its C4 ID. A store whose object for a file held other bytes made pool
@@ -123,5 +124,97 @@
   empty, and into a new target folder wrote nothing: the folder's mode was
   set before its contents. It now writes the contents first and the modes
   last (core's read-only folder fix).
+
+- ⚠ `c4sh mkdir` and `c4sh mv` inside a c4m wrote it wrongly, exit 0.
+  Measured on the Homebrew c4sh 1.0.26, on a capture of
+  `deliveries/v3/d.txt`, `scratch/`, `shots/010/comp.nk` and `README.md`:
+  `mkdir deliveries/v4/` put `v4/` under `shots/` and left `deliveries/`
+  with its old size and C4 ID; `mv shots/010/comp.nk deliveries/v3/`
+  changed nothing; `mv shots/010/ archive/` left `shots/` with the size
+  and C4 ID it had while it still held `010/`. Now `v4/` goes under
+  `deliveries/`, the file moves, and every folder above an edit is
+  re-derived (`shots/` becomes the empty folder, size 0) (#5).
+
+- ⚠ `c4sh cp X.c4m:DIR/ DEST/` of a folder holding exactly one file wrote
+  nothing and exited 0. On 1.0.26, `cp p.c4m:shots/010/ ./workspace/`,
+  with the content in the store, printed "open ./workspace/: is a
+  directory" and left `workspace/` empty. The file is now written into the
+  folder (#5).
+
+- ⚠ A pool bundle's `extract.sh`, run with no argument, wrote into a
+  folder named with literal quotes (`'p'` for `p.c4m`), failed on the file
+  at the c4m's root, and still ended "Done." with exit 0 (1.0.26). It now
+  writes into `p`, creates it first, and any failed write makes it exit 1
+  with "Done, with errors." (#5).
+
+- ⚠ `c4sh rm FILE` inside a c4m left every folder above the file with its
+  old size and C4 ID. On 1.0.26, `rm shots/010/comp.nk` at the c4m's root
+  left `010/` at 138 and `shots/` at 270, their values before the removal;
+  and `rm X.c4m:shots/010/comp.nk` (a `c4m:path` argument) removed
+  nothing, printed nothing and exited 1. Both forms now remove the file
+  and re-derive the folders above it (`010/` size 0 with the empty
+  listing's C4 ID, `shots/` 130) (#8).
+
+- ⚠ `c4sh cp` into an existing c4m left the folders it wrote into stale,
+  and a new c4m's folders without sizes or C4 IDs, exit 0. On 1.0.26, `cp
+  p.c4m:shots/ delivery.c4m:shots/`, into a delivery.c4m already holding
+  `shots/090/`, kept `shots/` at 264 with its old C4 ID (core's 1.0.27
+  normaliser corrects it to 534); `cp p.c4m:deliveries/v3/
+  d2.c4m:out/new/` into a new c4m wrote `out/` and `new/` with the time
+  the command ran, a null size and a null C4 ID. Each folder above what is
+  copied now carries the size and C4 ID of what it holds (#8).
+
+- ⚠ `c4sh pool` counted a folder's C4 ID as a missing object, so a bundle
+  with every file's content exited 1. On 1.0.26, `pool p.c4m bundle/`
+  printed "7 objects copied, 0 skipped, 1 missing"; the missing one was
+  the empty folder `scratch/`. Pool now counts only the content the c4m
+  names: "3 objects copied, 0 skipped, 0 missing", exit 0 (#8).
+
+- ⚠ A `cat` alias defined before `eval "$(c4sh shell-init)"` broke `cat`
+  outside a c4m. On 1.0.26, for `cat f.txt` (lines `one` and `two`): in
+  zsh, `alias cat="head -n 1"` gave "(eval):1: unmatched '", `alias
+  cat=rev` gave "(eval):1: command not found: f.txt", and `alias cat="sed
+  -e 's/o/0/'"` printed nothing; in bash that last alias stopped the
+  script with "unexpected EOF while looking for matching `''". Each alias
+  now runs as it did before shell-init (`one`; `eno`, `owt`; `0ne`, `tw0`)
+  (#10).
+
+- ⚠ `c4sh pool` of a c4m holding a folded range bundled none of the
+  range's frames and reported the bundle complete. On 1.0.26,
+  `shot/f.[0001-0003].exr` with every frame in the store gave "3 objects
+  copied, 0 skipped, 0 missing", exit 0, and no frame in the bundle. Pool
+  now bundles each frame the range's ID list names (#12).
+
+- In a zsh that hasn't run compinit, `eval "$(c4sh shell-init)"` printed
+  "(eval):116: command not found: compdef" on every shell start (exit 127
+  on 1.0.26). It now loads silently, and registers completion only where
+  compdef exists (#12).
+
+- ⚠ `c4sh cp DIR/ X.c4m:` dropped every symbolic link from the capture but
+  kept the folder sizes and C4 IDs that counted them, so the c4m described
+  no tree that exists. On 1.0.26, a tree holding `a/ln -> file` and `top
+  -> a` was captured with no link line, and `a/` with the size and C4 ID
+  that `c4 id` gives it with its link. The capture now equals `c4 id` of
+  the tree, links included. `c4sh cp DIR/ X.c4m: copy/`, a capture and a
+  copy in one command, wrote every folder with a null C4 ID (5 of 5 on the
+  tree above); each is now derived from what it holds (#14).
+
+- ⚠ `c4sh cp X.c4m: DIR/` exited 0 when it couldn't write what the c4m
+  names. On 1.0.26, into a read-only `ro/` with all the content in the
+  store, it printed eight "permission denied" lines and exited 0, having
+  written nothing. A write error now makes it exit 1; into `ro/` it stops
+  before writing anything, naming the folder (#16).
+
+- ⚠ `c4sh cp X.c4m: OTHER.c4m:` dropped each folded range's inline ID
+  list, and with it the frames' C4 IDs. On 1.0.26, core's
+  `range-data-vector/folded.c4m`, two ranges with their lists inline, was
+  copied with neither list. The copy now keeps every list (#28).
+
+- ⚠ A pool bundle's `extract.sh` didn't write a folded range's frames. On
+  1.0.26 it wrote one file named after the range expression,
+  `f.[0001-0003].exr`, holding the range's 270-byte ID list, and ended
+  "Done." with exit 0. It now writes `f.0001.exr` to `f.0003.exr`, each
+  with its own content (#30).
+
 - Built on core release/1.0.27 7d036c5, as a pseudo-version; the suite
   release moves it to v1.0.27.
