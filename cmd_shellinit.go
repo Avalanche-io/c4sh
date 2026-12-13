@@ -90,7 +90,7 @@ function cd {
 # Wrappers: route to c4sh when in c4m context or args reference a c4m.
 # Otherwise pass through to the real command, preserving user's config.
 function ls {
-    if [ -n "$C4_CONTEXT" ] || __c4sh_needs_c4m "$@"; then
+    if [ -n "${C4_CONTEXT:-}" ] || __c4sh_needs_c4m "$@"; then
         command c4sh ls "$@"
     else
         command ls "$@"
@@ -103,8 +103,8 @@ function ls {
 # alias cat='value' with the value as one shell-quoted word, which eval
 # assigns exactly, embedded quotes included.
 __c4sh_real_cat=""
-if [ -n "$ZSH_VERSION" ]; then
-    __c4sh_real_cat="${aliases[cat]}"
+if [ -n "${ZSH_VERSION:-}" ]; then
+    __c4sh_real_cat="${aliases[cat]:-}"
 else
     __c4sh_alias_cat="$(alias cat 2>/dev/null)"
     [ -n "$__c4sh_alias_cat" ] && eval "__c4sh_real_cat=${__c4sh_alias_cat#alias cat=}"
@@ -114,7 +114,7 @@ fi
 unalias cat 2>/dev/null
 
 function cat {
-    if [ -n "$C4_CONTEXT" ] || __c4sh_needs_c4m "$@"; then
+    if [ -n "${C4_CONTEXT:-}" ] || __c4sh_needs_c4m "$@"; then
         command c4sh cat "$@"
     else
         eval "$__c4sh_real_cat" '"$@"'
@@ -122,7 +122,7 @@ function cat {
 }
 
 function cp {
-    if [ -n "$C4_CONTEXT" ] || __c4sh_needs_c4m "$@"; then
+    if [ -n "${C4_CONTEXT:-}" ] || __c4sh_needs_c4m "$@"; then
         command c4sh cp "$@"
     else
         command cp "$@"
@@ -130,7 +130,7 @@ function cp {
 }
 
 function mv {
-    if [ -n "$C4_CONTEXT" ] || __c4sh_needs_c4m "$@"; then
+    if [ -n "${C4_CONTEXT:-}" ] || __c4sh_needs_c4m "$@"; then
         command c4sh mv "$@"
     else
         command mv "$@"
@@ -138,7 +138,7 @@ function mv {
 }
 
 function rm {
-    if [ -n "$C4_CONTEXT" ] || __c4sh_needs_c4m "$@"; then
+    if [ -n "${C4_CONTEXT:-}" ] || __c4sh_needs_c4m "$@"; then
         command c4sh rm "$@"
     else
         command rm "$@"
@@ -146,7 +146,7 @@ function rm {
 }
 
 function mkdir {
-    if [ -n "$C4_CONTEXT" ] || __c4sh_needs_c4m "$@"; then
+    if [ -n "${C4_CONTEXT:-}" ] || __c4sh_needs_c4m "$@"; then
         command c4sh mkdir "$@"
     else
         command mkdir "$@"
@@ -169,9 +169,9 @@ function pvd {
 #   PROMPT='%n@%m %~ $(__c4sh_context) %# '
 #
 __c4sh_context() {
-    if [ -n "$C4_CONTEXT" ]; then
+    if [ -n "${C4_CONTEXT:-}" ]; then
         local name
-        name=$(basename "$C4_CONTEXT" .c4m)
+        name=$(basename "${C4_CONTEXT:-}" .c4m)
         local cwd="${C4_CWD:+/$C4_CWD}"
         printf ' c4 %s:%s' "$name" "${cwd:-/}"
     fi
@@ -183,7 +183,7 @@ const bashScript = sharedScript + `
 __c4sh_complete() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
 
-    if [ -z "$C4_CONTEXT" ] && [ "${COMP_WORDS[0]}" != "cd" ]; then
+    if [ -z "${C4_CONTEXT:-}" ] && [ "${COMP_WORDS[0]}" != "cd" ]; then
         return
     fi
 
@@ -201,7 +201,7 @@ complete -o default -F __c4sh_complete ls cat cp mv rm mkdir cd
 const zshScript = sharedScript + `
 # Tab completion for zsh.
 __c4sh_complete() {
-    if [[ -z "$C4_CONTEXT" && "${words[1]}" != "cd" ]]; then
+    if [[ -z "${C4_CONTEXT:-}" && "${words[1]}" != "cd" ]]; then
         _default
         return
     fi
