@@ -156,7 +156,8 @@ mount point. Content crosses the boundary via `cp`:
 cp ./project/ project.c4m:
 
 # Extract: c4m → real
-# Pulls content from the store by C4 ID, writes files to disk.
+# Pulls content from the store by C4 ID, writes files to disk. A folder that
+# already exists is made equal to the description: other files there are removed.
 cp project.c4m:shots/010/ ./workspace/
 
 # Rearrange: c4m → c4m
@@ -294,7 +295,7 @@ from either tool.
 
 ## Design Decisions
 
-See the [FAQ](https://github.com/Avalanche-io/c4/blob/master/docs/faq.md) for design decisions including SHA-512 permanence, the c4m format, and content store scaling.
+See the [FAQ](https://github.com/Avalanche-io/c4/blob/release/1.0.x/docs/faq.md) for design decisions including SHA-512 permanence, the c4m format, and content store scaling.
 
 ## Requirements
 

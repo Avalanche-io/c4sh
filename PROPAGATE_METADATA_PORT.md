@@ -1,5 +1,10 @@
 # c4 Go reference release v1.0.13 — port report for c4sh
 
+> **2026-12-12:** the folder-time half of `PropagateMetadata` is superseded
+> since 1.0.27: a null folder time is never filled from its contents (sizes
+> are still derived). Where this record says it fills directory timestamps,
+> that describes 1.0.13 through 1.0.26.
+>
 > **Status:** a record of the v1.0.13 port, not a guide to current behaviour.
 > c4sh's `go.mod` no longer pins `v1.0.10`: it requires the core release
 > the suite ships with.
@@ -106,14 +111,14 @@ nil-on-error contract for callers that don't opt in.
 
 ## Reference material in the Go repo
 
-- `~/ws/active/c4/oss/c4/CHANGELOG.md` — full v1.0.13 entry
-- `~/ws/active/c4/oss/c4/design/scan-memory-and-throughput.md` — design
+- [`CHANGELOG.md`](https://github.com/Avalanche-io/c4/blob/release/1.0.x/CHANGELOG.md) — full v1.0.13 entry
+- [`design/scan-memory-and-throughput.md`](https://github.com/Avalanche-io/c4/blob/release/1.0.x/design/scan-memory-and-throughput.md) — design
   doc for the propagation fix
-- `~/ws/active/c4/oss/c4/c4m/manifest.go` — `PropagateMetadata`,
+- [`c4m/manifest.go`](https://github.com/Avalanche-io/c4/blob/release/1.0.x/c4m/manifest.go) — `PropagateMetadata`,
   `WriteCanonical`
-- `~/ws/active/c4/oss/c4/scan/generator.go` — `WithProgress`,
+- [`scan/generator.go`](https://github.com/Avalanche-io/c4/blob/release/1.0.x/scan/generator.go) — `WithProgress`,
   `WithMaxConcurrency`, `WithContext`, `WithEntryStream`
-- `~/ws/active/c4/oss/c4/ARCHITECTURAL_CATALOG.md` — updated API
+- [`ARCHITECTURAL_CATALOG.md`](https://github.com/Avalanche-io/c4/blob/release/1.0.x/ARCHITECTURAL_CATALOG.md) — updated API
   inventory
 
 Delete this file once you've bumped the pin and decided which new
