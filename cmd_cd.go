@@ -13,9 +13,11 @@ import (
 //
 // The shell cd() function calls this and evals the output:
 //
-//	cd() { eval "$(command c4sh cd "$@")"; }
+//	cd() { local out; out=$(command c4sh cd "$@") || return; eval "$out"; }
 //
-// Outputs shell variable assignments (export/unset) and builtin cd commands.
+// Outputs shell variable assignments (export/unset) and builtin cd commands,
+// or, when it refuses, nothing on stdout and exit 1, which the function
+// returns.
 func runCd(args []string) {
 	// Check for --powershell flag
 	var psMode bool
@@ -125,12 +127,20 @@ func enterContextCmds(c4mFile, subPath string) (string, error) {
 		return "", fmt.Errorf("%s: not found", c4mFile)
 	}
 
+	// The c4m must be one c4sh can read: one that doesn't decode, or that
+	// names a base (refused by every verb that reads a c4m as a tree), is
+	// not entered. Through 1.0.26 cd entered either, exit 0, and every
+	// verb inside then failed.
+	m, err := loadManifest(abs)
+	if err != nil {
+		if _, ok := err.(baseError); !ok {
+			err = fmt.Errorf("%s: %v", c4mFile, err)
+		}
+		return "", err
+	}
+
 	// If a subpath is specified, verify it exists in the c4m
 	if subPath != "" {
-		m, err := loadManifest(abs)
-		if err != nil {
-			return "", err
-		}
 		// Ensure directory path ends with /
 		dirPath := subPath
 		if !strings.HasSuffix(dirPath, "/") {

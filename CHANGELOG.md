@@ -2,6 +2,18 @@
 
 ## 1.0.27 (unreleased)
 
+- ⚠ `cd` reported success when it failed, and entered a c4m c4sh can't
+  read. Through 1.0.26 the shell function was `eval "$(command c4sh cd
+  "$@")"`: when c4sh cd failed (`cd nope.c4m`, "not found"; `cd nope/`
+  inside a c4m, "no such directory") it exited 1, but the eval of its
+  empty output returned 0, so `cd X || …` carried on and a script under
+  `set -e` didn't stop, in bash and zsh, with or without `set -u`
+  (measured on the Homebrew c4sh 1.0.26). And `c4sh cd` entered a c4m that
+  doesn't decode, or one naming a base, exit 0, after which every verb
+  inside failed. Now the function returns c4sh's exit, and c4sh cd refuses
+  both, exit 1, naming the file, with nothing entered. The PowerShell
+  function is unchanged.
+
 - ⚠ Every c4sh verb that rewrites a c4m (`mv`, `rm`, `mkdir`, `cp` into a
   c4m) left it at mode 0600, and replaced a read-only one. Measured on the
   Homebrew c4sh 1.0.26: a c4m at 0644 came back 0600 after `mv`, `mkdir`

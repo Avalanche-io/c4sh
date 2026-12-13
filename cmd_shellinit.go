@@ -82,9 +82,12 @@ __c4sh_needs_c4m() {
     return 1
 }
 
-# cd is always wrapped — it's the context switch.
+# cd is always wrapped — it's the context switch. A failed c4sh cd prints
+# nothing to eval and its exit is returned, so cd X || ... and set -e see it.
 function cd {
-    eval "$(command c4sh cd "$@")"
+    local __c4sh_cd
+    __c4sh_cd=$(command c4sh cd "$@") || return
+    eval "$__c4sh_cd"
 }
 
 # Wrappers: route to c4sh when in c4m context or args reference a c4m.
