@@ -9,6 +9,10 @@
   for arguments that aren't c4m files, and that `command cat X.c4m` prints
   a c4m file's text.
 
+- `cat X.c4m` names the way out: "c4sh: cat: X.c4m: is a c4m file, not a
+  content file; to print its text: command cat X.c4m" (and `command cat
+  NAME.c4m` for a NAME whose NAME.c4m exists).
+
 - ⚠ `eval "$(c4sh shell-init)"` broke a shell running `set -u` (nounset).
   Through 1.0.26 it loaded, but every wrapper (`ls`, `cat`, `cp`, `mv`,
   `rm`, `mkdir`) stopped with "C4_CONTEXT: unbound variable" (exit 127)
