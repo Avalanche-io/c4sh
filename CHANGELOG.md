@@ -6,11 +6,13 @@
   folder, or a folder at a name it gives a file. Measured on the Homebrew
   c4sh 1.0.26: each such copy printed errors ("mkdir …: not a directory",
   "rename …: file exists") and exited 0, with DIR left half-copied (the
-  rest of the c4m written, the file still where the folder belongs). A
-  folder at the exact name of a file in the c4m lost its contents. Where
-  the names differ only as the volume folds them, by case (`X/` and `x`)
-  or by Unicode normalization (NFC and NFD `café`), the folder was kept
-  and the error printed, exit 0. Now each is refused before anything is
+  rest of the c4m written, the file still where the folder belongs). For
+  a c4m naming two or more entries, a folder in the way lost its contents,
+  whether its name was the file's exactly or differed only as the volume
+  folds names, by case (`X/` and `x`) or by Unicode normalization (NFC and
+  NFD `café`). A c4m naming exactly one file took 1.0.26's single-file
+  path instead: it printed "… is a directory", exited 0, and left the
+  folder as it was. Now each is refused before anything is
   written, exit 1, with DIR as it was: "c4sh: cp: DIR/: sub: a file is
   there where the c4m has a folder; cp keeps no copy of what it would
   replace, so nothing was written", and the same for a folder where the
@@ -56,9 +58,6 @@
 - Not changed: `c4sh cp X.c4m: DIR/` onto an existing folder still makes it
   equal the c4m, removing DIR's files that the c4m doesn't name, and keeps
   no copy of them. That default is held for the maintainer (#50).
-
-- With c4sh #50, c4sh builds against core's 1.0.27 line (eb66e1e). The
-  entries above marked (#50) are what that brings to `c4sh cp`.
 
 - ⚠ `cd` reported success when it failed, and entered a c4m c4sh can't
   read. Through 1.0.26 the shell function was `eval "$(command c4sh cd
@@ -330,5 +329,5 @@
   "Done." with exit 0. It now writes `f.0001.exr` to `f.0003.exr`, each
   with its own content (#30).
 
-- Built on core release/1.0.27 7d036c5, as a pseudo-version; the suite
+- Built on core release/1.0.27 eb66e1e, as a pseudo-version; the suite
   release moves it to v1.0.27.
