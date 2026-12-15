@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.27 (unreleased)
+## 1.0.27
 
 - ⚠ `c4sh cp X.c4m: DIR/` where DIR holds a file at a name the c4m gives a
   folder, or a folder at a name it gives a file. Measured on the Homebrew
