@@ -304,9 +304,6 @@ from either tool.
 - Commands inside c4m context silently ignore unrecognized flags.
 - `mv` and `rm` re-derive the folders above an edit, but a link to a
   folder keeps the C4 ID it had when it was captured.
-- The multi-destination copy (`cp DIR/ X.c4m: DIR2/`) leaves links out of
-  every destination and of the c4m; the single-destination capture keeps
-  them.
 
 ## Design Decisions
 

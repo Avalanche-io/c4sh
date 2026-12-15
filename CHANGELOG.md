@@ -55,9 +55,9 @@
   its own and is never taken from what it holds. The C4 IDs of the folders
   above such a folder change (#50).
 
-- Not changed: `c4sh cp X.c4m: DIR/` onto an existing folder still makes it
-  equal the c4m, removing DIR's files that the c4m doesn't name, and keeps
-  no copy of them. That default is held for the maintainer (#50).
+- Not changed in this release: `c4sh cp X.c4m: DIR/` onto an existing
+  folder still makes it equal the c4m, removing DIR's files that the c4m
+  doesn't name, and keeps no copy of them (#50).
 
 - ⚠ `cd` reported success when it failed, and entered a c4m c4sh can't
   read. Through 1.0.26 the shell function was `eval "$(command c4sh cd
@@ -248,11 +248,12 @@
   `deliveries/`, the file moves, and every folder above an edit is
   re-derived (`shots/` becomes the empty folder, size 0) (#5).
 
-- ⚠ `c4sh cp X.c4m:DIR/ DEST/` of a folder holding exactly one file wrote
-  nothing and exited 0. On 1.0.26, `cp p.c4m:shots/010/ ./workspace/`,
-  with the content in the store, printed "open ./workspace/: is a
-  directory" and left `workspace/` empty. The file is now written into the
-  folder (#5).
+- ⚠ `c4sh cp X.c4m:DIR/ DEST/` of a folder holding exactly one file, into
+  a DEST/ that didn't exist yet, wrote nothing and exited 0. On 1.0.26,
+  `cp p.c4m:shots/010/ ./workspace/`, with the content in the store,
+  printed "open ./workspace/: is a directory" and left a new, empty
+  `workspace/` (into a `workspace/` that already existed, the file was
+  written). The file is now written into the folder either way (#5).
 
 - ⚠ A pool bundle's `extract.sh`, run with no argument, wrote into a
   folder named with literal quotes (`'p'` for `p.c4m`), failed on the file
