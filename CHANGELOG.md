@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased (1.0.28)
+
+- ⚠ `c4sh cp X.c4m: DIR/` onto a folder that already exists behaves as
+  `cp -R`: it writes what the c4m names and never removes what the c4m
+  doesn't name. Measured on c4sh 1.0.27: DIR held `a`, `b` (`old-b`) and
+  `extra`, and the c4m named `a` and `b` (`new-b`); DIR ended holding `a`
+  and `b`, `extra` removed and `old-b` written over, neither kept even
+  with a store configured, exit 0, silently. A file DIR held under a name
+  the c4m doesn't give, with bytes the c4m wants elsewhere, was moved
+  away; now it is copied and stays. To make a folder equal to a
+  description, use `c4 patch X.c4m DIR/`.
+
+- ⚠ `c4sh cp` keeps the bytes of a file it writes over. Before anything is
+  written, each file the copy would write other bytes over, whose bytes
+  are in none of the files the copy's source names (or which can't be
+  read), is put in the store and read back. With no store configured to
+  keep them, the copy is refused, exit 1, naming each: "c4sh: cp: D/b
+  would be written over, and no store is configured to keep the bytes;
+  set C4_STORE, or move it out of the way first; nothing was written". A
+  file that can't be read can't be kept, and is refused with a store too.
+  This holds for a folder (`cp X.c4m: D/`), one file (`cp X.c4m:b D/b`,
+  `cp X.c4m:b D/`) and several destinations (`cp SRC/ X.c4m: D/ E/`;
+  measured on 1.0.27, `old-b` written over in D and E, not kept, exit 0).
+  With several destinations, each kept file is cleared before the copy;
+  if the copy then fails, each cleared path is named with the C4 ID its
+  old bytes are stored under ("… (c4 cat ID > D/b puts them back)").
+
+- ⚠ `c4sh cp` with a c4m on either side read no flag and said nothing:
+  on 1.0.27 `cp -n X.c4m: D/` wrote over and removed D's files, exit 0.
+  Now it reads `-r`, `-R`, `-f`, `-P`, `-p`, `-a` and `-X`, each of which
+  gives what no flag gives (`-p` and `-a` keep what a c4m holds: mode and
+  modification time), and refuses every other flag and every long option
+  before anything is done, exit 1, naming it: "c4sh: cp: -n is not
+  supported in a copy involving a c4m file (cp reads only -r, -R, -f, -P,
+  -p, -a and -X there); nothing was done". Combined letters are judged
+  one by one, and `--` ends the flags. A copy with no c4m on either side
+  goes to the system `cp` with its arguments as typed, as before.
+
 ## 1.0.27
 
 - ⚠ `c4sh cp X.c4m: DIR/` where DIR holds a file at a name the c4m gives a
