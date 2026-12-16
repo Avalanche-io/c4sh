@@ -60,9 +60,9 @@ func idSet(ids ...c4.ID) map[c4.ID]bool {
 }
 
 // lostBytes returns, in path order, each regular file among paths whose
-// bytes are not among held. A path holding nothing, a folder or a link is
+// bytes are not among inTarget. A path holding nothing, a folder or a link is
 // no file's bytes.
-func lostBytes(paths []string, held map[c4.ID]bool) []lostFile {
+func lostBytes(paths []string, inTarget map[c4.ID]bool) []lostFile {
 	var lost []lostFile
 	seen := map[string]bool{}
 	for _, p := range paths {
@@ -79,7 +79,7 @@ func lostBytes(paths []string, held map[c4.ID]bool) []lostFile {
 			lost = append(lost, lostFile{path: p, err: err})
 			continue
 		}
-		if !held[id] {
+		if !inTarget[id] {
 			lost = append(lost, lostFile{path: p, id: id})
 		}
 	}
@@ -197,19 +197,19 @@ func overwrittenBy(plan *reconcile.Plan) []string {
 // survivingIDs is the C4 ID of every file the c4m names: its listed files
 // and each file the plan writes (a folded range's frames among them).
 func survivingIDs(m *c4m.Manifest, plan *reconcile.Plan) map[c4.ID]bool {
-	held := map[c4.ID]bool{}
+	inTarget := map[c4.ID]bool{}
 	for _, e := range m.Entries {
 		if e.IsDir() || e.IsSequence || e.Target != "" || e.C4ID.IsNil() {
 			continue
 		}
-		held[e.C4ID] = true
+		inTarget[e.C4ID] = true
 	}
 	for _, op := range plan.Operations {
 		if op.Type == reconcile.OpCreate || op.Type == reconcile.OpMove {
-			held[op.ContentID] = true
+			inTarget[op.ContentID] = true
 		}
 	}
-	return held
+	return inTarget
 }
 
 // anyContent is a content source that says it holds everything and serves
@@ -253,15 +253,15 @@ func lostInFolders(src string, folders []string) []lostFile {
 	if len(differ) == 0 {
 		return nil
 	}
-	held := map[c4.ID]bool{}
+	inTarget := map[c4.ID]bool{}
 	if m, err := scan.Dir(src, scan.WithMode(scan.ModeFull)); err == nil {
 		for _, e := range m.Entries {
 			if !e.IsDir() && e.Target == "" && !e.C4ID.IsNil() {
-				held[e.C4ID] = true
+				inTarget[e.C4ID] = true
 			}
 		}
 	}
-	return lostBytes(differ, held)
+	return lostBytes(differ, inTarget)
 }
 
 // dieNoStore refuses a copy that needs content from a store when none is

@@ -89,8 +89,8 @@ func settle(t *testing.T, root string) {
 	}
 }
 
-// held reports whether the store holds content's bytes.
-func (f *keepFixture) held(t *testing.T, content string) bool {
+// stores reports whether the store holds content's bytes.
+func (f *keepFixture) stores(t *testing.T, content string) bool {
 	t.Helper()
 	s, err := c4store.NewTreeStore(f.store)
 	if err != nil {
@@ -181,7 +181,7 @@ func TestCpOntoAFolderKeepsWhatTheC4mDoesNotName(t *testing.T) {
 	sameFiles(t, "D", filesUnder(t, d), map[string]string{
 		"a": "target-a", "b": "new-b", "extra": "mine-only", "mine/deep.txt": "mine-deep",
 	})
-	if !f.held(t, "old-b") {
+	if !f.stores(t, "old-b") {
 		t.Error("b's old bytes are not in the store")
 	}
 }
@@ -300,7 +300,7 @@ func TestCpOneFileKeepsTheBytesItOverwrites(t *testing.T) {
 			t.Fatalf("into=%v: exit %d: %s", into, code, stderr)
 		}
 		sameFiles(t, "D", filesUnder(t, d), map[string]string{"a": "target-a", "b": "new-b", "extra": "mine-only"})
-		if !f.held(t, "old-b") {
+		if !f.stores(t, "old-b") {
 			t.Errorf("into=%v: b's old bytes are not in the store", into)
 		}
 
@@ -333,7 +333,7 @@ func TestCpToSeveralDestinationsKeepsWhatItOverwrites(t *testing.T) {
 	for _, dir := range []string{d, e} {
 		sameFiles(t, dir, filesUnder(t, dir), map[string]string{"a": "target-a", "b": "new-b", "extra": "mine-only"})
 	}
-	if !f.held(t, "old-b") {
+	if !f.stores(t, "old-b") {
 		t.Error("b's old bytes are not in the store")
 	}
 
@@ -372,7 +372,37 @@ func TestCpToSeveralDestinationsNamesWhatItClearedWhenItFails(t *testing.T) {
 	if !strings.Contains(stderr, filepath.Join(d, "b")) || !strings.Contains(stderr, id) {
 		t.Errorf("stderr doesn't name %s and %s: %q", filepath.Join(d, "b"), id, stderr)
 	}
-	if !f.held(t, "old-b") {
+	if !f.stores(t, "old-b") {
 		t.Error("the store doesn't give back b's old bytes")
+	}
+}
+
+// lyingStore takes every Put and gives back other bytes for every Open.
+type lyingStore struct{}
+
+func (lyingStore) Has(c4.ID) bool { return false }
+func (lyingStore) Put(r io.Reader) (c4.ID, error) {
+	b, err := io.ReadAll(r)
+	return c4.Identify(strings.NewReader(string(b))), err
+}
+func (lyingStore) Open(c4.ID) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader("other bytes")), nil
+}
+func (lyingStore) Create(c4.ID) (io.WriteCloser, error) { return nil, os.ErrInvalid }
+func (lyingStore) Remove(c4.ID) error                   { return os.ErrInvalid }
+
+// A file is kept only once the store gives its bytes back: a store that
+// takes them and then serves other bytes refuses the copy.
+func TestCpKeepsAFileOnlyWhenTheStoreGivesItBack(t *testing.T) {
+	withTestExit(t)
+	p := filepath.Join(t.TempDir(), "b")
+	writeFiles(t, filepath.Dir(p), map[string]string{"b": "old-b"})
+	lost := lostBytes([]string{p}, nil)
+	if len(lost) != 1 {
+		t.Fatalf("lost = %v", lost)
+	}
+	stderr, code := stderrOf(t, func() { keepLost(lyingStore{}, lost) })
+	if code != 1 || !strings.Contains(stderr, p) {
+		t.Errorf("exit %d, stderr %q: want 1, naming %s", code, stderr, p)
 	}
 }

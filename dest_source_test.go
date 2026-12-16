@@ -99,7 +99,7 @@ func TestCpReadsTheDestinationAsASource(t *testing.T) {
 			}
 			got := contents(t, dest)
 			if c.wantCode == 0 {
-				// cp -R: the target's files, and every other file d held
+				// cp -R: the target's files, and every other file d had
 				want := map[string]string{}
 				for k, v := range c.dest {
 					want[k] = v
