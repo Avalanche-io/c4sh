@@ -266,13 +266,15 @@ func TestCpLostIsBytesTheSourceHoldsNowhere(t *testing.T) {
 }
 
 // A file that can't be read can't be kept, so writing over it is refused,
-// store or not, before anything is written.
+// store or not, before anything is written: a file the copy would
+// only add (a, here missing) is not written either.
 func TestCpRefusesToWriteOverAFileItCannotRead(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs a file its owner can't read")
 	}
 	f := newKeepFixture(t)
 	d := f.dest(t, "D")
+	os.Remove(filepath.Join(d, "a"))
 	os.Chmod(filepath.Join(d, "b"), 0)
 	t.Cleanup(func() { os.Chmod(filepath.Join(d, "b"), 0o644) })
 	stderr, code := stderrOf(t, func() { runCp([]string{f.c4m + ":", d + "/"}) })
@@ -280,7 +282,7 @@ func TestCpRefusesToWriteOverAFileItCannotRead(t *testing.T) {
 		t.Fatalf("exit %d, want 1: %s", code, stderr)
 	}
 	os.Chmod(filepath.Join(d, "b"), 0o644)
-	sameFiles(t, "D", filesUnder(t, d), map[string]string{"a": "target-a", "b": "old-b", "extra": "mine-only"})
+	sameFiles(t, "D", filesUnder(t, d), map[string]string{"b": "old-b", "extra": "mine-only"})
 	if !strings.Contains(stderr, filepath.Join(d, "b")) {
 		t.Errorf("stderr doesn't name b: %q", stderr)
 	}
