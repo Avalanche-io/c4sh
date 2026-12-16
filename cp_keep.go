@@ -182,13 +182,19 @@ func asCpR(plan *reconcile.Plan) {
 	plan.Operations = ops
 }
 
-// overwrittenBy lists the paths a plan writes a file or link at.
-func overwrittenBy(plan *reconcile.Plan) []string {
+// overwrittenBy lists the paths a plan for the folder dst writes a file or
+// link at, each under dst as it was given.
+func overwrittenBy(plan *reconcile.Plan, dst string) []string {
+	abs, _ := filepath.Abs(dst)
 	var paths []string
 	for _, op := range plan.Operations {
 		switch op.Type {
 		case reconcile.OpCreate, reconcile.OpSymlink, reconcile.OpMove:
-			paths = append(paths, op.Path)
+			p := op.Path
+			if rel, err := filepath.Rel(abs, p); err == nil {
+				p = filepath.Join(dst, rel)
+			}
+			paths = append(paths, p)
 		}
 	}
 	return paths
@@ -287,6 +293,6 @@ func clearKept(kept []lostFile) {
 // kept under in the store, and how to put them back.
 func nameCleared(cleared []lostFile) {
 	for _, f := range cleared {
-		fmt.Fprintf(os.Stderr, "c4sh: cp: %s was cleared for the copy; its old bytes are in the store as %s (c4 cat %s restores them)\n", f.path, f.id, f.id)
+		fmt.Fprintf(os.Stderr, "c4sh: cp: %s was cleared for the copy; its old bytes are in the store as %s (c4 cat %s > %s puts them back)\n", f.path, f.id, f.id, f.path)
 	}
 }

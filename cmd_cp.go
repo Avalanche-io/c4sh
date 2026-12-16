@@ -364,7 +364,7 @@ func cpC4mToReal(src, dst string) {
 		dry := reconcile.New(append(opts, reconcile.WithDryRun(true), reconcile.WithSource(anyContent{}))...)
 		if plan, err := dry.Plan(subM, dst); err == nil && plan.IsComplete() {
 			asCpR(plan)
-			keepLost(nil, lostBytes(overwrittenBy(plan), survivingIDs(subM, plan)))
+			keepLost(nil, lostBytes(overwrittenBy(plan, dst), survivingIDs(subM, plan)))
 		}
 		dieNoStore()
 	}
@@ -389,7 +389,7 @@ func cpC4mToReal(src, dst string) {
 	// file it doesn't name was removed, and nothing removed or written over
 	// was kept, even with a store configured.
 	asCpR(plan)
-	keepLost(store, lostBytes(overwrittenBy(plan), survivingIDs(subM, plan)))
+	keepLost(store, lostBytes(overwrittenBy(plan, dst), survivingIDs(subM, plan)))
 
 	result, err := r.Apply(plan, dst)
 	if err != nil {
