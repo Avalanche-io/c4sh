@@ -43,7 +43,15 @@ func runCp(args []string) {
 	cur := ctx.Current()
 	if cur != nil {
 		for i := range filtered {
-			filtered[i] = resolveInContext(filtered[i], cur)
+			typed := filtered[i]
+			filtered[i] = resolveInContext(typed, cur)
+			// A trailing slash is kept: it decides whether a folder or its
+			// contents is copied (cp_folder_rule.go), and resolving cleans it
+			// away; without it `cp shots/ X.c4m:shots/` inside a c4m would
+			// copy the folder itself, and a second run would make shots/shots/.
+			if strings.HasSuffix(typed, "/") && !strings.HasSuffix(filtered[i], "/") && !strings.HasSuffix(filtered[i], ":") {
+				filtered[i] += "/"
+			}
 		}
 	}
 

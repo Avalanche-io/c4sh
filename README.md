@@ -196,6 +196,8 @@ that exists it lands under its own name (`cp project.c4m:shots ./workspace/`
 makes `./workspace/shots/`), and a destination that doesn't exist becomes the
 copy. Named with a trailing slash, its contents are copied, as BSD `cp` and
 `rsync` copy them; GNU `cp` ignores the slash and copies the folder itself.
+Every example here that means a folder's contents ends it with `/`, which
+gives the same result on the first run and on every later one.
 
 ## Multi-destination copy
 

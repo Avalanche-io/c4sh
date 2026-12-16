@@ -239,3 +239,20 @@ func TestCpFolderRuleAtTheRoot(t *testing.T) {
 		})
 	}
 }
+
+// Inside a c4m (C4_CONTEXT set), a source spelled with a trailing slash
+// keeps it, so the README's `cp shots/ delivery.c4m:shots/` copies the
+// contents on every run. Resolving the path cleans the slash away, and
+// without keeping it a second run made shots/shots/.
+func TestCpInContextKeepsTheTrailingSlash(t *testing.T) {
+	dir := folderFixture(t)
+	withTestExit(t)
+	t.Setenv("C4_CONTEXT", filepath.Join(dir, "T.c4m"))
+	t.Setenv("C4_CWD", "/")
+	out := filepath.Join(dir, "out.c4m")
+	want := []string{"b/", "b/f.txt", "b/g.txt"}
+	for run := 1; run <= 2; run++ {
+		runCpOK(t, "a/", out+":")
+		samePaths(t, "out.c4m after run "+string(rune('0'+run)), c4mPaths(t, out), want)
+	}
+}
