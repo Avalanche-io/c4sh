@@ -40,6 +40,22 @@ func runIngest(args []string) {
 		die("ingest: %v", err)
 	}
 
+	// Every c4m in the bundle is read before anything is taken in: one that
+	// names a base (a message fragment) or doesn't decode refuses the
+	// ingest, with nothing copied into the store or here. Through 1.0.27 the
+	// objects and the c4m were copied first, and the refusal ("nothing was
+	// changed") was followed by "… ready", exit 1.
+	if entries, err := os.ReadDir(bundleDir); err == nil {
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".c4m") {
+				continue
+			}
+			if _, err := loadManifest(filepath.Join(bundleDir, e.Name())); err != nil {
+				die("ingest: %v; nothing was taken in", err)
+			}
+		}
+	}
+
 	// Walk pool store and copy missing objects. Each is read through a
 	// check of its bytes against its C4 ID: bytes that are not it fail the
 	// copy, so nothing enters the store under another ID. Through 1.0.26
