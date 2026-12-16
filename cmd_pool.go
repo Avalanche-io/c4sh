@@ -39,10 +39,8 @@ func runPool(args []string) {
 	}
 
 	c4mPath := args[0]
-	if !strings.HasSuffix(c4mPath, ".c4m") {
-		if _, err := os.Stat(c4mPath + ".c4m"); err == nil {
-			c4mPath += ".c4m"
-		}
+	if f, ok := c4mForBareName(c4mPath, c4mFiles); ok {
+		c4mPath = f
 	}
 
 	outDir := args[1]

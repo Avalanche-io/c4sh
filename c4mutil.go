@@ -165,8 +165,8 @@ func resolveContextPath(userPath string) (c4mFile string, subPath string) {
 	}
 
 	// Check if path.c4m exists (extension-free reference)
-	if _, err := os.Stat(userPath + ".c4m"); err == nil {
-		return userPath + ".c4m", ""
+	if f, ok := c4mForBareName(userPath, pathsOrC4m); ok {
+		return f, ""
 	}
 
 	// If in c4m context, resolve relative to current c4m position

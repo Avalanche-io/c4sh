@@ -46,7 +46,7 @@ func runCat(args []string) {
 			fmt.Fprintf(os.Stderr, "c4sh: cat: %s: is a c4m file, not a content file; `command cat` prints its text\n", arg)
 			osExit(1)
 		}
-		if _, err := os.Stat(arg + ".c4m"); err == nil {
+		if _, ok := c4mForBareName(arg, pathsOrC4m); ok {
 			fmt.Fprintf(os.Stderr, "c4sh: cat: %s: %s.c4m is a c4m file, not a content file; `command cat` prints its text\n", arg, arg)
 			osExit(1)
 		}

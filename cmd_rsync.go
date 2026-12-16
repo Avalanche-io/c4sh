@@ -63,10 +63,8 @@ func runRsync(args []string) {
 // store's own Put would place it: at the root of a flat store, under c4/
 // or c4/XX/ in a split one. Nothing new is created in the remote's trie.
 func rsyncPush(c4mPath, remoteDst string, extra []string) {
-	if !strings.HasSuffix(c4mPath, ".c4m") {
-		if _, err := os.Stat(c4mPath + ".c4m"); err == nil {
-			c4mPath += ".c4m"
-		}
+	if f, ok := c4mForBareName(c4mPath, c4mFiles); ok {
+		c4mPath = f
 	}
 	m, err := loadManifest(c4mPath)
 	if err != nil {

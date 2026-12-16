@@ -2,6 +2,22 @@
 
 ## Unreleased (1.0.28)
 
+- ⚠ With a folder `project` and a file `project.c4m` side by side,
+  `c4sh cd project`, `ls project` and `cp … project` used the c4m
+  without saying so. Measured on 1.0.27: `cd project` entered the c4m,
+  `ls project` listed it, `cp project Y.c4m:` copied the c4m's root
+  instead of the folder, and `cp Y.c4m: project` and `cp extra.txt
+  project` wrote into the c4m, each exit 0 and silent; `mv project …` and
+  `rm -r project` said only "cannot move/remove the c4m root", never
+  mentioning the folder. The same held with a plain file `project`. Now a
+  bare `project` that could mean two things the command accepts is
+  refused before anything is read or written, exit 1: "c4sh: project is
+  ambiguous: it names both the folder project/ and the c4m project.c4m;
+  nothing was done. Use project/ for the folder or project.c4m: for the
+  c4m" (for a file, `./project`). With only one of the two present,
+  nothing changes. A name spelled `./project` now always means the path
+  on disk; 1.0.27 read it as `project.c4m` when that existed.
+
 - ⚠ `c4sh cp` treats a folder as `cp -R` does, so a trailing slash
   matters. Where you will meet it, capturing a folder into a c4m twice:
 

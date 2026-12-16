@@ -82,8 +82,8 @@ func runCd(args []string) {
 	}
 
 	// Case 3: target resolves to a c4m file (e.g., "project" where project.c4m exists)
-	if _, err := os.Stat(target + ".c4m"); err == nil {
-		enterContext(target + ".c4m")
+	if f, ok := c4mForBareName(target, pathsOrC4m); ok {
+		enterContext(f)
 		return
 	}
 

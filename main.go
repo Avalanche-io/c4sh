@@ -131,10 +131,8 @@ func isC4mPath(p string) bool {
 	if strings.HasSuffix(p, ".c4m") {
 		return true
 	}
-	if _, err := os.Stat(p + ".c4m"); err == nil {
-		return true
-	}
-	return false
+	_, ok := c4mForBareName(p, pathsOrC4m)
+	return ok
 }
 
 // splitC4mPath splits "file.c4m:path/inside" into ("file.c4m", "path/inside").
@@ -148,10 +146,8 @@ func splitC4mPath(p string) (c4mFile string, subPath string) {
 		c4mFile = p
 	}
 	// Resolve missing .c4m extension
-	if !strings.HasSuffix(c4mFile, ".c4m") {
-		if _, err := os.Stat(c4mFile + ".c4m"); err == nil {
-			c4mFile = c4mFile + ".c4m"
-		}
+	if f, ok := c4mForBareName(c4mFile, c4mFiles); ok {
+		c4mFile = f
 	}
 	subPath = strings.TrimPrefix(subPath, "/")
 	return

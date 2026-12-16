@@ -97,8 +97,8 @@ func runLs(args []string) {
 		}
 
 		// Extension-free c4m reference (e.g., "ls project" where project.c4m exists)
-		if _, err := os.Stat(p + ".c4m"); err == nil {
-			abs, _ := filepath.Abs(p + ".c4m")
+		if f, ok := c4mForBareName(p, pathsOrC4m); ok {
+			abs, _ := filepath.Abs(f)
 			m, err := loadManifest(abs)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "c4sh: ls: %v\n", err)

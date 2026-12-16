@@ -227,7 +227,10 @@ file).
 
 Once you're inside a c4m, familiar commands work on its entries.
 You can also enter a c4m without the extension — `cd project` works
-when `project.c4m` exists.
+when `project.c4m` exists. When a file or folder named `project` sits beside
+it too, a bare `project` could mean either, so c4sh refuses it, as git
+refuses an ambiguous argument: say `project/` (or `./project` for a file)
+for the one on disk, or `project.c4m:` for the c4m.
 
 ```bash
 cd project.c4m                   # enter the c4m
