@@ -228,9 +228,28 @@ func TestCpLostIsBytesTheSourceHoldsNowhere(t *testing.T) {
 	}
 	sameFiles(t, "D", filesUnder(t, d), map[string]string{"a": "target-a", "b": "new-b"})
 
+	// With no store, the extract is refused for want of one, and the files
+	// it names as lost are only those whose bytes the c4m holds nowhere:
+	// b holding a's bytes is not among them, b holding its own is.
+	f.noStore(t)
+	for _, tc := range []struct {
+		b     string
+		named bool
+	}{{"target-a", false}, {"old-b", true}} {
+		d := filepath.Join(f.dir, "D3")
+		os.RemoveAll(d)
+		writeFiles(t, d, map[string]string{"b": tc.b})
+		stderr, code := stderrOf(t, func() { runCp([]string{f.c4m + ":", d + "/"}) })
+		if code != 1 {
+			t.Errorf("no store, D/b = %q: exit %d, want 1", tc.b, code)
+		}
+		if named := strings.Contains(stderr, filepath.Join(d, "b")); named != tc.named {
+			t.Errorf("no store, D/b = %q: b named %v, want %v: %s", tc.b, named, tc.named, stderr)
+		}
+	}
+
 	// several destinations need no store at all, so there the rule shows
 	// alone: b holding a's bytes proceeds, b holding its own refuses.
-	f.noStore(t)
 	for _, tc := range []struct {
 		b    string
 		code int

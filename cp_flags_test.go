@@ -146,7 +146,9 @@ func TestCpWithNoC4mPassesFlagsToTheSystemCp(t *testing.T) {
 	r := newBaseRun(t)
 	os.WriteFile(filepath.Join(r.dir, "from"), []byte("new"), 0o644)
 	os.WriteFile(filepath.Join(r.dir, "to"), []byte("old"), 0o644)
-	if stderr, code := r.run(t, nil, "cp", "-n", "from", "to"); code != 0 && code != 1 {
+	// the system cp -n exits 0 (GNU) or 1 (BSD) when it keeps the file
+	stderr, code := r.run(t, nil, "cp", "-n", "from", "to")
+	if (code != 0 && code != 1) || strings.Contains(stderr, "c4sh") {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
 	if b, _ := os.ReadFile(filepath.Join(r.dir, "to")); string(b) != "old" {
