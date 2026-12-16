@@ -2,6 +2,19 @@
 
 ## Unreleased (1.0.28)
 
+- ⚠ `c4sh cp` copies a folder named without a trailing slash as itself:
+  into a folder that exists it lands under its own name, as `cp -R` puts
+  it, in every direction (a c4m's folder to disk, a c4m's folder into a
+  c4m, a folder on disk into a c4m, and several destinations); a
+  destination that doesn't exist becomes the copy. Named with a trailing
+  slash, its contents are copied, as BSD `cp` and `rsync` copy them (GNU
+  `cp` ignores the slash). Measured on 1.0.27: `c4sh cp T.c4m:a/b D/a/`
+  wrote `D/a/f.txt` and `D/a/g.txt`, one level too high, exit 0, and the
+  same for `T.c4m:a/b D.c4m:a/` and `T/a/b D.c4m:a/`; `cp -R T/a/b D/a/`
+  makes `D/a/b/`. A folder on disk named without a slash into a c4m that
+  already exists (`cp project X.c4m:`) now lands as `project/` in it; into
+  a new c4m, or named `project/`, its contents go to the root, as before.
+
 - ⚠ `c4sh cp SRC/ X.c4m: D/` (several destinations) copies SRC into
   X.c4m, as `c4sh cp SRC/ X.c4m:` does, keeping every entry the source
   doesn't name; the c4m it writes is the single-destination form's, byte

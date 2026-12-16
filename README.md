@@ -191,6 +191,12 @@ holds: mode and modification time. Any other flag is refused before anything
 is done (exit 1, naming it), and `--` ends the flags. With no c4m on either
 side, the system `cp` runs with your arguments as typed.
 
+A folder named without a trailing slash is copied as itself: into a folder
+that exists it lands under its own name (`cp project.c4m:shots ./workspace/`
+makes `./workspace/shots/`), and a destination that doesn't exist becomes the
+copy. Named with a trailing slash, its contents are copied, as BSD `cp` and
+`rsync` copy them; GNU `cp` ignores the slash and copies the folder itself.
+
 ## Multi-destination copy
 
 Read once, write many — the same principle as `tee`, applied to file copies.

@@ -85,6 +85,7 @@ func runCp(args []string) {
 //
 // Uses scan.Dir to produce the manifest, then stores content separately.
 func cpRealToC4m(src, dst string) {
+	spelled := src
 	src = expandHome(src)
 	dstC4m, dstSub := splitC4mPath(dst)
 
@@ -177,6 +178,11 @@ func cpRealToC4m(src, dst string) {
 		// A folder the copy creates for the source takes the source's
 		// observed mode and time.
 		srcDir := &c4m.Entry{Name: info.Name() + "/", Mode: info.Mode(), Timestamp: info.ModTime().UTC()}
+		// Named without a trailing slash, into a folder that exists, the
+		// source lands under its own name (cp_folder_rule.go).
+		if folderAsItself(spelled) && c4mFolderExists(dstC4m, m, dstSub) {
+			dstSub = underItsName(dstSub, info.Name())
+		}
 		if err := graftEntries(m, dstSub, srcDir, block); err != nil {
 			die("cp: %v", err)
 		}
@@ -321,8 +327,13 @@ func cpC4mToReal(src, dst string) {
 		return
 	}
 
-	// A folder (or the whole c4m): write its contents into dst.
+	// A folder (or the whole c4m): write its contents into dst; or, named
+	// without a trailing slash into a folder that exists, the folder itself
+	// (cp_folder_rule.go).
 	entries := entriesForSubtree(m, srcSub)
+	if di, err := os.Stat(dst); err == nil && di.IsDir() && target != nil && folderAsItself(srcSub) {
+		entries = folderWithContents(m, target)
+	}
 	if len(entries) == 0 {
 		if store == nil {
 			dieNoStore()
@@ -487,9 +498,18 @@ func cpC4mToC4m(src, dst string) {
 	}
 	var block []*c4m.Entry
 	var srcDir *c4m.Entry
-	if target != nil && !target.IsDir() {
+	switch {
+	case target != nil && !target.IsDir():
 		block = []*c4m.Entry{target}
-	} else {
+	case target != nil && folderAsItself(srcSub) && c4mFolderExists(dstC4m, dstM, dstSub):
+		// Named without a trailing slash, into a folder that exists: the
+		// folder itself, its line and everything under it (cp_folder_rule.go).
+		for _, re := range folderWithContents(srcM, target) {
+			cp := *re.entry
+			cp.Depth = re.depthOffset
+			block = append(block, &cp)
+		}
+	default:
 		srcDir = target
 		for _, re := range entriesForSubtree(srcM, srcSub) {
 			cp := *re.entry
@@ -549,10 +569,28 @@ func keepRangeLists(dst, src *c4m.Manifest, entries []*c4m.Entry) {
 // simultaneously using reconcile.Distribute. Each source file is read
 // once and fanned out to all targets in a single pass.
 func cpMultiDest(src string, dests []string) {
+	spelled := src
 	src = expandHome(src)
 	info, err := os.Stat(src)
 	if err != nil {
 		die("cp: %v", err)
+	}
+	// Named without a trailing slash, the source lands under its own name
+	// in each destination folder that exists (cp_folder_rule.go).
+	if info.IsDir() && folderAsItself(spelled) {
+		dests = append([]string(nil), dests...)
+		for i, d := range dests {
+			if !isC4mPath(d) {
+				if di, err := os.Stat(expandHome(d)); err == nil && di.IsDir() {
+					dests[i] = filepath.Join(d, info.Name())
+				}
+				continue
+			}
+			c4mFile, sub := splitC4mPath(d)
+			if m, err := loadDestination(c4mFile); err == nil && c4mFolderExists(c4mFile, m, sub) {
+				dests[i] = c4mFile + ":" + underItsName(sub, info.Name())
+			}
+		}
 	}
 	if !info.IsDir() {
 		// Files and folders with no c4m named are the system cp's job:
