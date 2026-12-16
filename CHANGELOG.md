@@ -19,6 +19,17 @@
   `~/.c4/config`, which c4sh reads. 1.0.27 said "add store to
   ~/.c4/config", and cat added a second piece of advice after it.
 
+- `c4sh ingest` reads every c4m in the bundle before taking anything in,
+  and a bundle holding one that names a base (a message fragment), or one
+  that doesn't decode, is refused, exit 1, with no object copied into the
+  store and no c4m copied here. 1.0.27 copied the objects and the c4m
+  first, then printed the refusal ("nothing was changed") and "… ready".
+
+- `c4sh rsync REMOTE:X.c4m DEST` fetches the c4m under a temporary name,
+  reads it, and only then moves it into place: a refused c4m leaves
+  nothing behind and writes over nothing. 1.0.27 left it at DEST, written
+  over any file of that name, exit 1.
+
 - `c4sh cp a b dir/` with plain files and no c4m named says to use the
   system `cp` ("… use the system cp (command cp a b dir/)"), exit 1,
   writing nothing; 1.0.27 said "multi-dest requires a directory source".

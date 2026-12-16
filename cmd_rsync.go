@@ -149,27 +149,42 @@ func rsyncPush(c4mPath, remoteDst string, extra []string) {
 // ID list it fetches may name more objects; those are fetched next, until
 // nothing new is named.
 func rsyncPull(remoteSrc, localDst string, extra []string) {
-	fmt.Fprintf(os.Stderr, "c4sh: rsync: pulling c4m ...\n")
-	fileArgs := append([]string{remoteSrc, localDst}, extra...)
-	if err := runExternalRsync(fileArgs); err != nil {
-		die("rsync: c4m transfer failed: %v", err)
+	// Where the c4m goes: into localDst when it is a folder, else at it.
+	_, remotePath := splitRemote(remoteSrc)
+	base := remotePath
+	if i := strings.LastIndex(base, "/"); i >= 0 {
+		base = base[i+1:]
+	}
+	localC4m := localDst
+	if info, err := os.Stat(localDst); err == nil && info.IsDir() {
+		localC4m = filepath.Join(localDst, base)
 	}
 
-	// Determine local c4m path after rsync
-	_, remotePath := splitRemote(remoteSrc)
-	localC4m := localDst
-	info, err := os.Stat(localDst)
-	if err == nil && info.IsDir() {
-		// rsync put the file inside the directory
-		base := remotePath
-		if i := strings.LastIndex(base, "/"); i >= 0 {
-			base = base[i+1:]
-		}
-		localC4m = strings.TrimSuffix(localDst, "/") + "/" + base
-	}
-	m, err := loadManifest(localC4m)
+	// The c4m is fetched under a temporary name beside where it goes, read,
+	// and only then moved into place, so a refused pull leaves nothing
+	// behind and writes over nothing. Through 1.0.27 it was fetched straight
+	// to its place: a refused c4m (one naming a base, or one that doesn't
+	// decode) stayed there, written over any file of that name, exit 1.
+	fmt.Fprintf(os.Stderr, "c4sh: rsync: pulling c4m ...\n")
+	tmpDir, err := os.MkdirTemp(filepath.Dir(localC4m), ".c4sh-pull-")
 	if err != nil {
-		die("rsync: pulled c4m but cannot parse: %v", err)
+		die("rsync: %v", err)
+	}
+	pulled := filepath.Join(tmpDir, base)
+	fileArgs := append([]string{remoteSrc, pulled}, extra...)
+	if err := runExternalRsync(fileArgs); err != nil {
+		os.RemoveAll(tmpDir)
+		die("rsync: c4m transfer failed: %v", err)
+	}
+	m, err := loadManifest(pulled)
+	if err != nil {
+		os.RemoveAll(tmpDir)
+		die("rsync: %s; nothing was written", strings.ReplaceAll(err.Error(), pulled, remoteSrc))
+	}
+	err = os.Rename(pulled, localC4m)
+	os.RemoveAll(tmpDir) // die exits without running deferred calls
+	if err != nil {
+		die("rsync: %v", err)
 	}
 	local, _ := openLocalTreeStore()
 
