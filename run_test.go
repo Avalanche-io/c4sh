@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -530,6 +531,37 @@ func TestRunShellInit_Unsupported(t *testing.T) {
 	code := catchExit(func() { runShellInit(nil) })
 	if code != 1 {
 		t.Errorf("exit code = %d, want 1", code)
+	}
+}
+
+// With $SHELL unset and no PowerShell, shell-init installs nothing: it
+// exits 1, writes nothing on stdout (so `eval "$(c4sh shell-init)"` runs
+// nothing), and says why on stderr. Measured 2026-12-16 on e32ee67; pinned
+// here.
+func TestRunShellInit_NoShellInstallsNothing(t *testing.T) {
+	t.Setenv("SHELL", "")
+	t.Setenv("PSModulePath", "")
+	withTestExit(t)
+
+	oldOut, oldErr := os.Stdout, os.Stderr
+	ro, wo, _ := os.Pipe()
+	re, we, _ := os.Pipe()
+	os.Stdout, os.Stderr = wo, we
+	code := catchExit(func() { runShellInit(nil) })
+	wo.Close()
+	we.Close()
+	os.Stdout, os.Stderr = oldOut, oldErr
+	out, _ := io.ReadAll(ro)
+	msg, _ := io.ReadAll(re)
+
+	if code == 0 || code == -1 {
+		t.Errorf("exit code = %d, want non-zero", code)
+	}
+	if len(out) != 0 {
+		t.Errorf("stdout holds %d bytes; nothing should be installed", len(out))
+	}
+	if !strings.Contains(string(msg), "unsupported shell") {
+		t.Errorf("stderr %q does not say why", msg)
 	}
 }
 
