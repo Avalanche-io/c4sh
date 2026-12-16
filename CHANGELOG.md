@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.0.28)
+## 1.0.28
 
 - ⚠ With a folder `project` and a file `project.c4m` side by side,
   `c4sh cd project`, `ls project` and `cp … project` used the c4m

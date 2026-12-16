@@ -1,5 +1,5 @@
-github.com/Avalanche-io/c4 v1.0.28-0.20261216010314-432d15b694fc h1:2OTsv9llg3eUiyOMh+c9nQmTs3FbQbBinP5KlqROgpU=
-github.com/Avalanche-io/c4 v1.0.28-0.20261216010314-432d15b694fc/go.mod h1:7RFR0t44NDhJUJr4CIUqWpivYsvu0X3UVxs+BWpXN54=
+github.com/Avalanche-io/c4 v1.0.28 h1:LQxVUss2Lvv+7H8Ug6ZYfX+SVYHh3+ylp/OcIy4j0pg=
+github.com/Avalanche-io/c4 v1.0.28/go.mod h1:7RFR0t44NDhJUJr4CIUqWpivYsvu0X3UVxs+BWpXN54=
 github.com/mattn/go-isatty v0.0.20 h1:xfD0iDuEKnDkl03q4limB+vH+GxLEtL/jb4xVJSWWEY=
 github.com/mattn/go-isatty v0.0.20/go.mod h1:W+V8PltTTMOvKvAeJH7IuucS94S2C6jfK/D7dTCTo3Y=
 golang.org/x/sys v0.6.0/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
