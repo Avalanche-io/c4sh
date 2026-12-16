@@ -4,10 +4,10 @@
 
 - ⚠ `c4sh cp X.c4m: DIR/` onto a folder that already exists behaves as
   `cp -R`: it writes what the c4m names and never removes what the c4m
-  doesn't name. Measured on c4sh 1.0.27: DIR held `a`, `b` (`old-b`) and
+  doesn't name. Measured on c4sh 1.0.27: DIR had `a`, `b` (`old-b`) and
   `extra`, and the c4m named `a` and `b` (`new-b`); DIR ended holding `a`
   and `b`, `extra` removed and `old-b` written over, neither kept even
-  with a store configured, exit 0, silently. A file DIR held under a name
+  with a store configured, exit 0, silently. A file DIR had under a name
   the c4m doesn't give, with bytes the c4m wants elsewhere, was moved
   away; now it is copied and stays. To make a folder equal to a
   description, use `c4 patch X.c4m DIR/`.
