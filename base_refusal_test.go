@@ -204,6 +204,10 @@ func TestEveryTreeVerbRefusesABase(t *testing.T) {
 		{"cp to another c4m", []string{"cp", "IN:", "out.c4m:"}, false},
 		{"cp a file into it", []string{"cp", "new.txt", "IN:"}, false},
 		{"cp from another c4m into it", []string{"cp", "whole.c4m:b.txt", "IN:copied/"}, false},
+		{"cp a folder into it", []string{"cp", "whole/", "IN:"}, false},
+		// Several destinations: it and a folder. Through 1.0.27 the c4m was
+		// replaced by the folder's description, rc 0 (cp_multi_merge_test.go).
+		{"cp a folder into it and a folder", []string{"cp", "whole/", "IN:", "IN-copy/"}, false},
 		{"mv", []string{"mv", "IN:a.txt", "IN:z.txt"}, false},
 		{"rm", []string{"rm", "IN:a.txt"}, false},
 		{"mkdir", []string{"mkdir", "IN:newdir"}, false},

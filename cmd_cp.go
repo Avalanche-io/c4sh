@@ -575,6 +575,37 @@ func cpMultiDest(src string, dests []string) {
 	// of every destination and of the c4m, exit 0, silently.
 	refuseUntaken(src, "no destination was touched", unreadableUnder(src), "couldn't be read")
 
+	// Each c4m destination is read now, before any destination is touched,
+	// and the source is copied INTO it after the copy, as the single-
+	// destination form copies it: X.c4m: means one thing however many
+	// destinations there are. A fragment (a c4m naming a base) is refused
+	// here, as loadDestination refuses it, and so is a copy that would put a
+	// file where the c4m has a folder or the reverse (tried on the source's
+	// structure first). Through 1.0.27 each c4m destination was replaced by
+	// the source's description, rc 0: every entry only it held was gone.
+	srcDir := &c4m.Entry{Name: info.Name() + "/", Mode: info.Mode(), Timestamp: info.ModTime().UTC()}
+	into := make(map[string]*c4m.Manifest)
+	var shape *c4m.Manifest
+	for _, d := range dests {
+		if !isC4mPath(d) {
+			continue
+		}
+		c4mFile, sub := splitC4mPath(d)
+		m, err := loadDestination(c4mFile)
+		if err != nil {
+			die("cp: %v; no destination was touched", err)
+		}
+		if shape == nil {
+			if shape, err = scan.Dir(src, scan.WithMode(scan.ModeStructure)); err != nil {
+				die("cp: scan: %v; no destination was touched", err)
+			}
+		}
+		if err := graftEntries(m.Copy(), sub, srcDir, shape.Entries); err != nil {
+			die("cp: %s: %v; no destination was touched", c4mFile, err)
+		}
+		into[d] = m
+	}
+
 	// A file a destination folder already holds where the source has a
 	// file is written over; its bytes are kept in the store first, or no
 	// destination is touched. Through 1.0.27 they were written over with
@@ -651,24 +682,17 @@ func cpMultiDest(src string, dests []string) {
 		rederiveDirs(result.Manifest, dirs...)
 	}
 
-	// Save manifest for each c4m destination.
+	// Copy the source into each c4m destination and save it.
 	for i, cd := range c4mDests {
 		if cd.c4mFile == "" {
 			continue
 		}
 		_, sub := splitC4mPath(dests[i])
-
-		// If the c4m destination has a subpath, wrap the manifest entries.
-		m := result.Manifest
-		if sub != "" {
-			srcDir := &c4m.Entry{Name: info.Name() + "/", Mode: info.Mode(), Timestamp: info.ModTime().UTC()}
-			wrapped, wErr := wrapManifestInSubpath(m, sub, srcDir)
-			if wErr != nil {
-				fmt.Fprintf(os.Stderr, "c4sh: cp: %v\n", wErr)
-				failed = true
-				continue
-			}
-			m = wrapped
+		m := into[dests[i]]
+		if gErr := graftEntries(m, sub, srcDir, result.Manifest.Entries); gErr != nil {
+			fmt.Fprintf(os.Stderr, "c4sh: cp: %s: %v\n", cd.c4mFile, gErr)
+			failed = true
+			continue
 		}
 
 		if sErr := saveManifest(cd.c4mFile, m); sErr != nil {
@@ -680,17 +704,6 @@ func cpMultiDest(src string, dests []string) {
 		nameCleared(lost)
 		osExit(1)
 	}
-}
-
-// wrapManifestInSubpath returns a new manifest holding m's entries under
-// the folder sub, created as graftEntries creates it (the last folder
-// takes srcDir's mode and time).
-func wrapManifestInSubpath(m *c4m.Manifest, sub string, srcDir *c4m.Entry) (*c4m.Manifest, error) {
-	wrapped := c4m.NewManifest()
-	if err := graftEntries(wrapped, sub, srcDir, m.Entries); err != nil {
-		return nil, err
-	}
-	return wrapped, nil
 }
 
 // graftEntries copies block (entries in walk order) into m under the folder
