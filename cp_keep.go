@@ -270,3 +270,23 @@ func dieNoStore() {
 	_, err := openStore()
 	die("cp: store: %v", err)
 }
+
+// clearKept removes each file whose bytes keepLost kept, so a copy that
+// won't write over lost bytes can write there. A removal that fails ends
+// the run, naming every path already cleared.
+func clearKept(kept []lostFile) {
+	for i, f := range kept {
+		if err := os.Remove(f.path); err != nil {
+			nameCleared(kept[:i])
+			die("cp: %s: couldn't be cleared for the copy: %v; nothing was copied", f.path, err)
+		}
+	}
+}
+
+// nameCleared says, for each cleared path, the C4 ID its old bytes are
+// kept under in the store, and how to put them back.
+func nameCleared(cleared []lostFile) {
+	for _, f := range cleared {
+		fmt.Fprintf(os.Stderr, "c4sh: cp: %s was cleared for the copy; its old bytes are in the store as %s (c4 cat %s restores them)\n", f.path, f.id, f.id)
+	}
+}

@@ -318,17 +318,42 @@ func TestCpToSeveralDestinationsKeepsWhatItOverwrites(t *testing.T) {
 		t.Error("b's old bytes are not in the store")
 	}
 
-	d, e = f.dest(t, "D"), filepath.Join(f.dir, "E-new")
+	d, e = f.dest(t, "D"), f.dest(t, "E")
+	n := filepath.Join(f.dir, "E-new")
 	f.noStore(t)
-	stderr, code = stderrOf(t, func() { runCp([]string{f.src + "/", d + "/", e + "/"}) })
+	stderr, code = stderrOf(t, func() { runCp([]string{f.src + "/", d + "/", e + "/", n + "/"}) })
 	if code != 1 {
 		t.Fatalf("no store: exit %d, want 1: %s", code, stderr)
 	}
-	sameFiles(t, "D", filesUnder(t, d), map[string]string{"a": "target-a", "b": "old-b", "extra": "mine-only"})
-	if _, err := os.Stat(e); !os.IsNotExist(err) {
+	for _, dir := range []string{d, e} {
+		sameFiles(t, dir, filesUnder(t, dir), map[string]string{"a": "target-a", "b": "old-b", "extra": "mine-only"})
+	}
+	if _, err := os.Stat(n); !os.IsNotExist(err) {
 		t.Errorf("E-new was made: %v", err)
 	}
-	if !strings.Contains(stderr, filepath.Join(d, "b")) || !strings.Contains(stderr, "no store") {
+	if !strings.Contains(stderr, filepath.Join(d, "b")) || !strings.Contains(stderr, filepath.Join(e, "b")) || !strings.Contains(stderr, "no store") {
 		t.Errorf("stderr doesn't name b and the missing store: %q", stderr)
+	}
+}
+
+// A copy to several destinations that fails after a kept file was cleared
+// names the path and the C4 ID its old bytes are kept under, and the store
+// gives them back.
+func TestCpToSeveralDestinationsNamesWhatItClearedWhenItFails(t *testing.T) {
+	f := newKeepFixture(t)
+	writeFiles(t, f.src, map[string]string{"sub/c": "c"})
+	d := f.dest(t, "D")
+	e := filepath.Join(f.dir, "E")
+	writeFiles(t, e, map[string]string{"sub": "a file where the source has a folder"})
+	stderr, code := stderrOf(t, func() { runCp([]string{f.src + "/", d + "/", e + "/"}) })
+	if code == -1 || code == 0 {
+		t.Fatalf("exit %d, want a failure: %s", code, stderr)
+	}
+	id := c4.Identify(strings.NewReader("old-b")).String()
+	if !strings.Contains(stderr, filepath.Join(d, "b")) || !strings.Contains(stderr, id) {
+		t.Errorf("stderr doesn't name %s and %s: %q", filepath.Join(d, "b"), id, stderr)
+	}
+	if !f.held(t, "old-b") {
+		t.Error("the store doesn't give back b's old bytes")
 	}
 }

@@ -572,7 +572,8 @@ func cpMultiDest(src string, dests []string) {
 			folders = append(folders, expandHome(d))
 		}
 	}
-	if lost := lostInFolders(src, folders); len(lost) > 0 {
+	lost := lostInFolders(src, folders)
+	if len(lost) > 0 {
 		store, err := c4store.OpenStore()
 		if err != nil {
 			die("cp: store: %v", err)
@@ -602,8 +603,14 @@ func cpMultiDest(src string, dests []string) {
 		c4mDests = append(c4mDests, c4mDest{c4mFile: c4mFile})
 	}
 
+	// Each kept file is cleared, so the copy writes a new file where it was
+	// (Distribute writes over no file whose bytes would be lost). If the
+	// copy then fails, each cleared path is named with the C4 ID its bytes
+	// are kept under.
+	clearKept(lost)
 	result, err := reconcile.Distribute(src, targets...)
 	if err != nil {
+		nameCleared(lost)
 		die("cp: %v", err)
 	}
 
@@ -657,6 +664,7 @@ func cpMultiDest(src string, dests []string) {
 		}
 	}
 	if failed {
+		nameCleared(lost)
 		osExit(1)
 	}
 }
