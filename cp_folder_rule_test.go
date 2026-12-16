@@ -10,8 +10,7 @@ import (
 	"testing"
 )
 
-// c4sh cp copies a folder by one rule on every platform (ledger S112, the
-// release lead's rule for 1.0.28):
+// c4sh cp copies a folder by one rule on every platform:
 //   - a source folder named WITHOUT a trailing slash is copied as itself:
 //     into a destination folder that exists it lands under its own name
 //     (D/a/b/...), as BSD and GNU cp -R both do;

@@ -8,7 +8,7 @@ import (
 	"github.com/Avalanche-io/c4/c4m"
 )
 
-// c4sh cp copies a folder by one rule on every platform (ledger S112):
+// c4sh cp copies a folder by one rule on every platform:
 //
 //   - A source folder named WITHOUT a trailing slash is copied as itself:
 //     into a destination folder that exists, it lands under its own name,
