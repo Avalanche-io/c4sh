@@ -27,18 +27,15 @@ import (
 //	cp ./project/ project.c4m:       → real → c4m  (capture)
 //	cp project.c4m:shots/ ./out/     → c4m → real  (extract)
 //	cp project.c4m:shots/ out.c4m:   → c4m → c4m   (instant)
+//
+// Onto files that already exist it behaves as cp -R: it writes what the
+// source names and never removes what the source doesn't name, and a file
+// it writes over has its bytes kept in the store first (see keepLost).
 func runCp(args []string) {
-	// Strip flags (c4m operations are always recursive; other flags silently ignored)
-	var filtered []string
-	for _, a := range args {
-		if strings.HasPrefix(a, "-") && !strings.Contains(a, ".c4m") && !strings.Contains(a, ":") {
-			continue
-		}
-		filtered = append(filtered, a)
-	}
+	flags, filtered := splitCpArgs(args)
 
 	if len(filtered) < 2 {
-		fmt.Fprintf(os.Stderr, "Usage: c4sh cp <source> <dest...>\n")
+		fmt.Fprintf(os.Stderr, "Usage: c4sh cp [-rRfPpaX] <source> <dest...>\n")
 		osExit(1)
 	}
 
@@ -52,6 +49,7 @@ func runCp(args []string) {
 
 	// Multi-destination: 3+ args means first is source, rest are destinations.
 	if len(filtered) >= 3 {
+		refuseCpFlags(flags)
 		src := filtered[0]
 		dests := filtered[1:]
 		cpMultiDest(src, dests)
@@ -64,12 +62,14 @@ func runCp(args []string) {
 	srcIsC4m := isC4mPath(src)
 	dstIsC4m := isC4mPath(dst)
 
-	// If neither side is a c4m path, fall through to system cp
+	// If neither side is a c4m path, fall through to system cp, with every
+	// argument as typed.
 	if !srcIsC4m && !dstIsC4m {
 		fallthrough_("cp", args)
 		return
 	}
 
+	refuseCpFlags(flags)
 	switch {
 	case !srcIsC4m && dstIsC4m:
 		cpRealToC4m(src, dst)
@@ -283,7 +283,10 @@ func cpC4mToReal(src, dst string) {
 		die("cp: %v", err)
 	}
 
-	store, err := openStore()
+	// The store is where content comes from and where the bytes of a file
+	// written over are kept. None configured is not yet an error: what
+	// would be written over is named first.
+	store, err := c4store.OpenStore()
 	if err != nil {
 		die("cp: store: %v", err)
 	}
@@ -301,6 +304,12 @@ func cpC4mToReal(src, dst string) {
 		if di, err := os.Stat(dst); err == nil && di.IsDir() {
 			dstPath = filepath.Join(dst, target.Name)
 		}
+		if !target.C4ID.IsNil() {
+			keepLost(store, lostBytes([]string{dstPath}, idSet(target.C4ID)))
+		}
+		if store == nil {
+			dieNoStore()
+		}
 		err := doExtractEntry(store, target, dstPath)
 		if errors.As(err, new(unknownContent)) {
 			fmt.Fprintf(os.Stderr, "c4sh: cp: %v\n", err)
@@ -315,6 +324,9 @@ func cpC4mToReal(src, dst string) {
 	// A folder (or the whole c4m): write its contents into dst.
 	entries := entriesForSubtree(m, srcSub)
 	if len(entries) == 0 {
+		if store == nil {
+			dieNoStore()
+		}
 		if err := os.MkdirAll(dst, 0755); err != nil {
 			die("cp: %v", err)
 		}
@@ -326,9 +338,8 @@ func cpC4mToReal(src, dst string) {
 
 	// A kind change (a file in dst where the c4m has a folder of that name,
 	// or a folder where it has a file) is refused before anything is
-	// written. cp keeps no copy of what it removes, so replacing the one
-	// with the other would remove the user's file or folder with no copy
-	// kept.
+	// written, as cp -R refuses it: replacing the one with the other would
+	// remove the user's file or folder.
 	refuseKindChanges(subM, dst)
 
 	// Use reconcile to materialize the manifest to the directory. Content
@@ -346,6 +357,17 @@ func cpC4mToReal(src, dst string) {
 		}
 		opts = append(opts, reconcile.WithSource(reconcile.NewDirSource(current, dst)))
 	}
+	// With no store configured, the files the copy would write over are
+	// named first, from a plan that takes every content as available and
+	// is never applied; then the copy is refused for want of the store.
+	if store == nil {
+		dry := reconcile.New(append(opts, reconcile.WithDryRun(true), reconcile.WithSource(anyContent{}))...)
+		if plan, err := dry.Plan(subM, dst); err == nil && plan.IsComplete() {
+			asCpR(plan)
+			keepLost(nil, lostBytes(overwrittenBy(plan), survivingIDs(subM, plan)))
+		}
+		dieNoStore()
+	}
 	// The store implements reconcile.ContentSource (Has + Open).
 	opts = append(opts, reconcile.WithSource(store))
 	r := reconcile.New(opts...)
@@ -360,6 +382,14 @@ func cpC4mToReal(src, dst string) {
 		}
 		die("cp: %d objects missing from store", len(plan.Missing))
 	}
+
+	// cp -R: nothing the source doesn't name is removed or moved away, and
+	// the bytes of every file written over are kept before anything is
+	// written. Through 1.0.27 the folder was made equal to the c4m: every
+	// file it doesn't name was removed, and nothing removed or written over
+	// was kept, even with a store configured.
+	asCpR(plan)
+	keepLost(store, lostBytes(overwrittenBy(plan), survivingIDs(subM, plan)))
 
 	result, err := r.Apply(plan, dst)
 	if err != nil {
@@ -421,7 +451,7 @@ func refuseKindChanges(m *c4m.Manifest, dst string) {
 		more = fmt.Sprintf(" (and %d more)", len(clash)-5)
 		clash = clash[:5]
 	}
-	die("cp: %s: %s%s; cp keeps no copy of what it would replace, so nothing was written", dst, strings.Join(clash, "; "), more)
+	die("cp: %s: %s%s; cp doesn't replace a file with a folder or a folder with a file, so nothing was written", dst, strings.Join(clash, "; "), more)
 }
 
 // cpC4mToC4m copies entries between c4m files. No content I/O — just
@@ -531,6 +561,24 @@ func cpMultiDest(src string, dests []string) {
 	// the source doesn't. Through 1.0.26 such a file or folder was left out
 	// of every destination and of the c4m, exit 0, silently.
 	refuseUntaken(src, "no destination was touched", unreadableUnder(src), "couldn't be read")
+
+	// A file a destination folder already holds where the source has a
+	// file is written over; its bytes are kept in the store first, or no
+	// destination is touched. Through 1.0.27 they were written over with
+	// no copy kept.
+	var folders []string
+	for _, d := range dests {
+		if !isC4mPath(d) {
+			folders = append(folders, expandHome(d))
+		}
+	}
+	if lost := lostInFolders(src, folders); len(lost) > 0 {
+		store, err := c4store.OpenStore()
+		if err != nil {
+			die("cp: store: %v", err)
+		}
+		keepLost(store, lost)
+	}
 
 	// Classify destinations and build reconcile targets.
 	type c4mDest struct {

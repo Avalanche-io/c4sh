@@ -19,8 +19,7 @@ import (
 // user's file or folder with no copy kept. Core 1.0.26
 // failed the replacement part way, which left the file by accident; core
 // 1.0.27 can do it, and cp refuses it instead. A copy onto a folder holding
-// other files is unchanged: other files in the folder are removed, as
-// before.
+// other files leaves them, as cp -R does.
 func TestCpRefusesAKindChange(t *testing.T) {
 	stamp := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
 	write := func(t *testing.T, p, body string) {
@@ -63,7 +62,7 @@ func TestCpRefusesAKindChange(t *testing.T) {
 			map[string]string{"a/b/x.txt": "x\n"},
 			func(t *testing.T, d string) { write(t, filepath.Join(d, "a", "b"), "file\n") },
 			1, "a/b"},
-		{"other files in the folder are removed, as before",
+		{"other files in the folder are left alone",
 			map[string]string{"top.txt": "t\n"},
 			func(t *testing.T, d string) { write(t, filepath.Join(d, "other.txt"), "o\n") },
 			0, ""},
@@ -93,11 +92,10 @@ func TestCpRefusesAKindChange(t *testing.T) {
 			}
 			after := describe(t, dest)
 			if c.wantCode == 0 {
-				if _, err := os.Stat(filepath.Join(dest, "other.txt")); err == nil {
-					t.Errorf("other.txt kept; cp removes what the c4m doesn't name")
-				}
-				if after != describe(t, tgt) {
-					t.Errorf("d is not the target:\n%s\nwant:\n%s", after, describe(t, tgt))
+				for name, want := range map[string]string{"other.txt": "o\n", "top.txt": "t\n"} {
+					if b, err := os.ReadFile(filepath.Join(dest, name)); err != nil || string(b) != want {
+						t.Errorf("d/%s = %q, %v; want %q", name, b, err, want)
+					}
 				}
 				return
 			}

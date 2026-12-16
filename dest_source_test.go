@@ -14,8 +14,8 @@ import (
 )
 
 // cp X.c4m: DIR/ reads content it needs from DIR itself, as c4 patch does,
-// so a file DIR already holds can be copied to another name in it, or moved,
-// with nothing in the store. Through 1.0.26 c4sh gave the reconciler only
+// so a file DIR already holds can be copied to another name in it with
+// nothing in the store (cp leaves the old name in place, as cp -R does). Through 1.0.26 c4sh gave the reconciler only
 // its store: the plan counted DIR's bytes as available, and the apply then
 // failed ("create DIR/b.txt: file does not exist"; released 1.0.26 exited 0
 // after printing it). The renames that read a file another write replaces
@@ -99,8 +99,16 @@ func TestCpReadsTheDestinationAsASource(t *testing.T) {
 			}
 			got := contents(t, dest)
 			if c.wantCode == 0 {
-				if show(got) != show(c.target) {
-					t.Errorf("d holds %s, want the target %s\n%s", show(got), show(c.target), stderr)
+				// cp -R: the target's files, and every other file d held
+				want := map[string]string{}
+				for k, v := range c.dest {
+					want[k] = v
+				}
+				for k, v := range c.target {
+					want[k] = v
+				}
+				if show(got) != show(want) {
+					t.Errorf("d holds %s, want %s\n%s", show(got), show(want), stderr)
 				}
 				return
 			}

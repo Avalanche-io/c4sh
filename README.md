@@ -166,14 +166,24 @@ mount point. Content crosses the boundary via `cp`:
 cp ./project/ project.c4m:
 
 # Extract: c4m → real
-# Pulls content from the store by C4 ID, writes files to disk. A folder that
-# already exists is made equal to the description: other files there are removed.
+# Pulls content from the store by C4 ID, writes files to disk. In a folder
+# that already exists, other files are left alone, as `cp -R` leaves them; a
+# file the copy replaces is kept in the store first. With no store configured
+# to keep it, the copy is refused before anything is written (exit 1, naming
+# the file). To make a folder equal to a description, use `c4 patch X.c4m DIR/`.
 cp project.c4m:shots/010/ ./workspace/
 
 # Rearrange: c4m → c4m
 # Copies c4m entries. No content I/O — same IDs, same store.
 cp project.c4m:shots/ delivery.c4m:shots/
 ```
+
+With a c4m on either side, `cp` reads `-r` and `-R` (a c4m copy is always
+recursive), `-f` (it never prompts), `-P` (a link is copied as a link) and
+`-X` (a c4m holds no extended attributes); `-p` and `-a` keep what a c4m
+holds: mode and modification time. Any other flag is refused before anything
+is done (exit 1, naming it), and `--` ends the flags. With no c4m on either
+side, the system `cp` runs with your arguments as typed.
 
 ## Multi-destination copy
 
@@ -189,7 +199,9 @@ cryptographic verification for every file. This replaces the typical on-set
 workflow of copying to each destination separately and then running a
 checksum pass. Before anything is written, every file is opened and every
 folder listed; one that can't be stops the copy with no destination
-touched (exit 2, naming it).
+touched (exit 2, naming it). A file a destination already holds and the copy
+replaces is kept in the store first; with no store configured, no destination
+is touched (exit 1, naming the file).
 
 ## Navigate and edit
 
