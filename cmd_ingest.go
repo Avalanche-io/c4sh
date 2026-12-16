@@ -37,7 +37,7 @@ func runIngest(args []string) {
 	// Open local store
 	localStore, err := openStore()
 	if err != nil {
-		die("ingest: %v\nSet C4_STORE or run: c4 id -s (to create a store)", err)
+		die("ingest: %v", err)
 	}
 
 	// Walk pool store and copy missing objects. Each is read through a

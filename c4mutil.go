@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -135,6 +136,12 @@ func saveManifest(c4mPath string, m *c4m.Manifest) error {
 	return nil
 }
 
+// errNoStore is what every command that needs a store says when none is
+// configured: c4's own advice (core's notStoredNote). Run in a terminal,
+// c4 id -s offers to make ~/.c4/store and writes ~/.c4/config, which c4sh
+// reads. Through 1.0.27 it said "add store to ~/.c4/config".
+var errNoStore = errors.New("no content store is configured; set C4_STORE, or run c4 id -s in a terminal")
+
 // openStore opens the configured content store.
 // Supports local filesystem, S3, and multi-store configurations.
 func openStore() (c4store.Store, error) {
@@ -143,7 +150,7 @@ func openStore() (c4store.Store, error) {
 		return nil, err
 	}
 	if s == nil {
-		return nil, fmt.Errorf("no content store configured (set C4_STORE or add store to ~/.c4/config)")
+		return nil, errNoStore
 	}
 	return s, nil
 }

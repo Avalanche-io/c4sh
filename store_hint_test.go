@@ -9,7 +9,9 @@ import (
 )
 
 // With no store configured, every cp that needs one says how to configure
-// it: C4_STORE, or a store line in ~/.c4/config. c4 has no init verb.
+// it as c4 says it: C4_STORE, or c4 id -s in a terminal (which writes
+// ~/.c4/config). c4 has no init verb. Through 1.0.27 it named ~/.c4/config;
+// store_advice_test.go pins the one message for every command.
 
 func TestCpWithNoStoreNamesTheRealConfiguration(t *testing.T) {
 	dir := t.TempDir()
@@ -44,7 +46,7 @@ func TestCpWithNoStoreNamesTheRealConfiguration(t *testing.T) {
 			if code != 1 {
 				t.Errorf("exit %d, want 1", code)
 			}
-			for _, want := range []string{"C4_STORE", "~/.c4/config"} {
+			for _, want := range []string{"C4_STORE", "c4 id -s in a terminal"} {
 				if !strings.Contains(string(msg), want) {
 					t.Errorf("message %q does not name %s", msg, want)
 				}

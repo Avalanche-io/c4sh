@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -95,12 +96,15 @@ func catFromC4mTo(w io.Writer, c4mPath, subPath string) error {
 		return fmt.Errorf("%s: no content (null C4 ID)", subPath)
 	}
 
+	// With none configured, openStore's error is c4's advice, said once.
+	// Through 1.0.27 cat wrapped it in a second piece of advice, and a
+	// third sat behind a nil check openStore already makes.
 	s, err := openStore()
-	if err != nil {
-		return fmt.Errorf("cannot open store: %v\n  The content store holds file data referenced by c4m entries.\n  Set C4_STORE or configure ~/.c4/config.", err)
+	if errors.Is(err, errNoStore) {
+		return err
 	}
-	if s == nil {
-		return fmt.Errorf("no content store configured\n  Set C4_STORE to a store path, or create ~/.c4/config.\n  Use 'cp <dir> <file.c4m>:' to scan and store content.")
+	if err != nil {
+		return fmt.Errorf("cannot open store: %v\n  The content store holds file data referenced by c4m entries.", err)
 	}
 
 	rc, err := s.Open(e.C4ID)
