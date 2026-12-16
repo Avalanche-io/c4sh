@@ -368,8 +368,11 @@ func cpC4mToReal(src, dst string) {
 		}
 		dieNoStore()
 	}
-	// The store implements reconcile.ContentSource (Has + Open).
-	opts = append(opts, reconcile.WithSource(store))
+	// The store implements reconcile.ContentSource (Has + Open). It is
+	// also where Apply finds the bytes of each file written over already
+	// kept (keepLost, below), so Apply's own check that nothing is lost
+	// passes.
+	opts = append(opts, reconcile.WithSource(store), reconcile.WithStoreRemovals(store))
 	r := reconcile.New(opts...)
 	plan, err := r.Plan(subM, dst)
 	if err != nil {
