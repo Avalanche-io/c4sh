@@ -197,7 +197,10 @@ makes `./workspace/shots/`), and a destination that doesn't exist becomes the
 copy. Named with a trailing slash, its contents are copied, as BSD `cp` and
 `rsync` copy them; GNU `cp` ignores the slash and copies the folder itself.
 Every example here that means a folder's contents ends it with `/`, which
-gives the same result on the first run and on every later one.
+gives the same result on the first run and on every later one. `X.c4m:` is
+the path to a c4m's root, and a root has no name of its own, so as a source
+it is always its contents (`c4sh cp delivery.c4m: <dir>/` writes what the
+c4m holds into `<dir>/`), as `dir/.` is to `cp -R`.
 
 ## Multi-destination copy
 
