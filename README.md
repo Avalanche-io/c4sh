@@ -161,6 +161,7 @@ mount point. Content crosses the boundary via `cp`:
 ```bash
 # Capture: real → c4m
 # Walks the tree, computes C4 IDs, stores content, writes c4m entries.
+# With no content store configured, nothing is written (exit 1).
 # A file it can't read stops it before anything is stored or written
 # (exit 2, naming the file).
 cp ./project/ project.c4m:
@@ -177,6 +178,11 @@ cp project.c4m:shots/010/ ./workspace/
 # Copies c4m entries. No content I/O — same IDs, same store.
 cp project.c4m:shots/ delivery.c4m:shots/
 ```
+
+Capture stores what it reads, and a copy that writes over a file keeps the
+old bytes in the store first, so both need a content store. To configure
+one, set `C4_STORE`, or run `c4 id -s` in a terminal, which offers to create
+`~/.c4/store`; c4sh reads the same setting.
 
 With a c4m on either side, `cp` reads `-r` and `-R` (a c4m copy is always
 recursive), `-f` (it never prompts), `-P` (a link is copied as a link) and
@@ -197,11 +203,14 @@ cp /mnt/card/ today.c4m: /mnt/shuttle/ /mnt/backup/
 One read of the source produces two real copies and a c4m file with
 cryptographic verification for every file. This replaces the typical on-set
 workflow of copying to each destination separately and then running a
-checksum pass. Before anything is written, every file is opened and every
-folder listed; one that can't be stops the copy with no destination
-touched (exit 2, naming it). A file a destination already holds and the copy
-replaces is kept in the store first; with no store configured, no destination
-is touched (exit 1, naming the file).
+checksum pass. The content is stored as it is read, so this needs a content
+store (see [The colon boundary](#the-colon-boundary)); with none configured,
+the copy is refused with no destination touched (exit 1). Before anything
+is written, every file is opened and every folder listed; one that can't be
+stops the copy with no destination touched (exit 2, naming it). A file a
+destination already holds and the copy replaces is kept in the store first;
+with no store configured, no destination is touched (exit 1, naming the
+file).
 
 ## Navigate and edit
 
