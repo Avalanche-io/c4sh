@@ -2,6 +2,27 @@
 
 ## Unreleased (1.0.28)
 
+- ⚠ `c4sh cp SRC/ X.c4m: D/` (several destinations) copies SRC into
+  X.c4m, as `c4sh cp SRC/ X.c4m:` does, keeping every entry the source
+  doesn't name; the c4m it writes is the single-destination form's, byte
+  for byte. Measured on 1.0.27: X.c4m was replaced by SRC's description,
+  exit 0, silently, so every entry only X.c4m held was gone. A c4m
+  destination that names a base (a message fragment), or that would take
+  a file where it has a folder or the reverse, is refused before any
+  destination is touched, exit 1; on 1.0.27 the fragment was written over,
+  exit 0.
+
+- With no content store configured, every c4sh command that needs one
+  (cat, cp, pool, ingest) says once what c4 says: "no content store is
+  configured; set C4_STORE, or run c4 id -s in a terminal". Run in a
+  terminal, `c4 id -s` offers to make `~/.c4/store` and writes
+  `~/.c4/config`, which c4sh reads. 1.0.27 said "add store to
+  ~/.c4/config", and cat added a second piece of advice after it.
+
+- `c4sh cp a b dir/` with plain files and no c4m named says to use the
+  system `cp` ("… use the system cp (command cp a b dir/)"), exit 1,
+  writing nothing; 1.0.27 said "multi-dest requires a directory source".
+
 - ⚠ `c4sh cp X.c4m: DIR/` onto a folder that already exists behaves as
   `cp -R`: it writes what the c4m names and never removes what the c4m
   doesn't name. Measured on c4sh 1.0.27: DIR had `a`, `b` (`old-b`) and
