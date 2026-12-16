@@ -555,6 +555,16 @@ func cpMultiDest(src string, dests []string) {
 		die("cp: %v", err)
 	}
 	if !info.IsDir() {
+		// Files and folders with no c4m named are the system cp's job:
+		// cp a b dir/ copies two files into a folder. Through 1.0.27 this
+		// said "multi-dest requires a directory source".
+		named := false
+		for _, d := range dests {
+			named = named || isC4mPath(d)
+		}
+		if !named {
+			die("cp: no c4m is named; c4sh cp reads three or more arguments as one folder copied to several destinations. To copy files into a folder, use the system cp (command cp %s)", strings.Join(append([]string{src}, dests...), " "))
+		}
 		die("cp: multi-dest requires a directory source")
 	}
 
