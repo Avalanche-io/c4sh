@@ -22,7 +22,9 @@
   affected.
 
   **Local work needs nothing new.** `c4 id -s` stores every folder's
-  listing, and c4sh now reads the ones it needs and says nothing. An edit
+  listing, and c4sh now reads the ones it needs and says nothing. The
+  exception is a store filled by `c4` 1.0.9 or earlier: run `c4 id -s` on the
+  folder again, and use the c4m it prints. An edit
   opens the folders on the way to it; every other line stays as it was. No
   file's content is needed, except where it always was.
 
