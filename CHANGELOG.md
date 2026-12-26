@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.29
+
+- `c4sh cp EMPTY/ x.c4m: new/`, an empty folder copied to a c4m and to one
+  or more folders, makes the folders, as `cp -R` does. Through 1.0.28 it
+  wrote the c4m, made no `new/`, and exited 0. The same held for
+  `cp EMPTY x.c4m: have` into a folder that exists: `have/EMPTY/` was
+  missing. A copy of a folder with anything in it was right, and so was
+  `cp EMPTY.c4m: new/`.
+
+- When `cp` can't make a destination folder, it says so once and exits 1.
+  Through 1.0.28, copying to several destinations printed the same line for
+  every file and folder in the source, and an empty source exited 0 having
+  made nothing. `cp X.c4m: new/` also printed it several times.
+
 ## 1.0.28
 
 - ⚠ With a folder `project` and a file `project.c4m` side by side,
