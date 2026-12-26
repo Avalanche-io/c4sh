@@ -67,7 +67,7 @@ func runMv(args []string) {
 }
 
 // mvEntry moves or renames an entry within a manifest. The manifest is
-// modified in place via MoveEntry (entry renamed, depths adjusted, re-sorted).
+// modified in place (entry renamed, depths adjusted, re-sorted).
 // srcSub and dstSub are paths relative to the c4m root.
 func mvEntry(m *c4m.Manifest, srcSub, dstSub string) error {
 	// Find source entry by full path. Directory entries are keyed with a
@@ -139,11 +139,10 @@ func mvEntry(m *c4m.Manifest, srcSub, dstSub string) error {
 
 	// Take the entry and its subtree out, give it its new name and
 	// depths, and put it directly under its new parent. This doesn't use
-	// c4m.MoveEntry, which has a defect in c4 core (through 1.0.26 and on
-	// master, being fixed separately): it changes the depths but leaves
-	// the entries where they are, so the c4m package reads the moved entry
-	// as a child of whichever folder precedes it, and it leaves both
-	// folders' sizes and C4 IDs stale.
+	// c4m.MoveEntry, which leaves the sizes and C4 IDs of both folders, and
+	// of those above them, for the caller to derive. (Through core 1.0.28 it
+	// also left the entries where they were, so a moved entry was read as a
+	// child of whichever folder preceded it.)
 	oldParent := m.Parent(srcEntry)
 	targetDepth := 0
 	if newParent != nil {

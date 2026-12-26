@@ -47,6 +47,10 @@
   missing. A copy of a folder with anything in it was right, and so was
   `cp EMPTY.c4m: new/`.
 
+- A c4m refused because more than one folder line in a patch is wrong names
+  the first of them on every run. In 1.0.28 it named a different one from run
+  to run.
+
 - When `cp` can't make a destination folder, it says so once and exits 1.
   Through 1.0.28, copying to several destinations printed the same line for
   every file and folder in the source, and an empty source exited 0 having
