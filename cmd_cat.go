@@ -80,6 +80,9 @@ func catFromC4mTo(w io.Writer, c4mPath, subPath string) error {
 		return err
 	}
 
+	if err := new(lister).openTo(m, subPath); err != nil {
+		return err
+	}
 	e := findEntry(m, subPath)
 	if e == nil {
 		return fmt.Errorf("%s: not found in %s", subPath, filepath.Base(c4mPath))
@@ -109,7 +112,7 @@ func catFromC4mTo(w io.Writer, c4mPath, subPath string) error {
 
 	rc, err := s.Open(e.C4ID)
 	if err != nil {
-		return fmt.Errorf("%s: content not in store\n  C4 ID: %s\n  The c4m describes this file but the store does not have its content.\n  Use 'cp <source-dir> <file.c4m>:' to scan with storage.", subPath, e.C4ID)
+		return contentNotHere(subPath, e.C4ID, err)
 	}
 	defer rc.Close()
 

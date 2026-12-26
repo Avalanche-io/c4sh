@@ -146,6 +146,9 @@ func enterContextCmds(c4mFile, subPath string) (string, error) {
 		if !strings.HasSuffix(dirPath, "/") {
 			dirPath += "/"
 		}
+		if err := new(lister).openTo(m, dirPath); err != nil {
+			return "", err
+		}
 		e := findEntry(m, dirPath)
 		if e == nil || !e.IsDir() {
 			name := strings.TrimSuffix(filepath.Base(abs), ".c4m")
@@ -204,6 +207,9 @@ func navigateWithinCmds(cur *ctx.Context, target string) (string, error) {
 	dirPath := newPath
 	if !strings.HasSuffix(dirPath, "/") {
 		dirPath += "/"
+	}
+	if err := new(lister).openTo(m, dirPath); err != nil {
+		return "", err
 	}
 	e := findEntry(m, dirPath)
 	if e == nil || !e.IsDir() {

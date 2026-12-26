@@ -184,6 +184,13 @@ old bytes in the store first, so both need a content store. To configure
 one, set `C4_STORE`, or run `c4 id -s` in a terminal, which offers to create
 `~/.c4/store`; c4sh reads the same setting.
 
+A c4m can hold a folder as one line: its C4 ID, with nothing listed under it,
+as `c4 cat ID` prints a stored description. c4sh treats it as the folder it
+is, reading the folder's listing from the store when you look inside it or
+change something in it. For a c4m made here the listing is always there. For
+one that came from elsewhere it may not be yet; then the command says so
+(`sub/: listing not local: c4…`), exits 1, and leaves the c4m as it was.
+
 With a c4m on either side, `cp` reads `-r` and `-R` (a c4m copy is always
 recursive), `-f` (it never prompts), `-P` (a link is copied as a link) and
 `-X` (a c4m holds no extended attributes); `-p` and `-a` keep what a c4m

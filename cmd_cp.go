@@ -188,6 +188,9 @@ func cpRealToC4m(src, dst string) {
 		srcDir := &c4m.Entry{Name: info.Name() + "/", Mode: info.Mode(), Timestamp: info.ModTime().UTC()}
 		// Named without a trailing slash, into a folder that exists, the
 		// source lands under its own name (cp_folder_rule.go).
+		if err := new(lister).openTo(m, dstSub); err != nil {
+			die("cp: %v; %s is untouched", err, dstC4m)
+		}
 		if folderAsItself(spelled) && c4mFolderExists(dstC4m, m, dstSub) {
 			dstSub = underItsName(dstSub, info.Name())
 		}
@@ -307,6 +310,10 @@ func cpC4mToReal(src, dst string) {
 
 	// What the source names decides the kind of copy, never how many
 	// entries it holds: a folder with one file is still a folder.
+	l := new(lister)
+	if err := l.openTo(m, srcSub); err != nil {
+		die("cp: %v; nothing was written", err)
+	}
 	target := subtreeRoot(m, srcSub)
 	if srcSub != "" && target == nil {
 		die("cp: %s: not found in %s", srcSub, srcC4m)
@@ -338,6 +345,10 @@ func cpC4mToReal(src, dst string) {
 	// A folder (or the whole c4m): write its contents into dst; or, named
 	// without a trailing slash into a folder that exists, the folder itself
 	// (cp_folder_rule.go).
+	// Every folder it holds is made, so every listing is needed.
+	if _, missing := l.openUnder(m, target); len(missing) > 0 {
+		dieNotHere("cp", missing, fmt.Sprintf("%s is not complete here: %s not local. Nothing was written.", srcC4m, countOf(len(missing), "folder listing")))
+	}
 	entries := entriesForSubtree(m, srcSub)
 	if di, err := os.Stat(dst); err == nil && di.IsDir() && target != nil && folderAsItself(srcSub) {
 		entries = folderWithContents(m, target)
@@ -398,11 +409,8 @@ func cpC4mToReal(src, dst string) {
 		die("cp: reconcile plan: %v", err)
 	}
 	if !plan.IsComplete() {
-		// Report missing content but continue with what we have.
-		for _, mid := range plan.Missing {
-			fmt.Fprintf(os.Stderr, "c4sh: cp: missing content %s\n", mid)
-		}
-		die("cp: %d objects missing from store", len(plan.Missing))
+		missing, files := contentsNotHere(subM, plan.Missing)
+		dieNotHere("cp", missing, fmt.Sprintf("%s is complete here, but the content of %s not local. Nothing was written.", srcC4m, countOf(files, "file")))
 	}
 
 	// cp -R: nothing the source doesn't name is removed or moved away, and
@@ -500,6 +508,12 @@ func cpC4mToC4m(src, dst string) {
 	// A file is copied into dstSub; a folder (or the root) has its
 	// contents copied, and a folder the copy creates for it takes the
 	// source folder's mode and stated time.
+	l := new(lister)
+	for _, err := range []error{l.openTo(srcM, srcSub), l.openTo(dstM, dstSub)} {
+		if err != nil {
+			die("cp: %v; nothing was changed", err)
+		}
+	}
 	target := subtreeRoot(srcM, srcSub)
 	if srcSub != "" && target == nil {
 		die("cp: %s: not found in %s", srcSub, srcC4m)
@@ -518,6 +532,11 @@ func cpC4mToC4m(src, dst string) {
 			block = append(block, &cp)
 		}
 	default:
+		// Its contents are copied, so it is opened. A folder it holds, or
+		// one copied as itself (above), keeps its line.
+		if err := l.open(srcM, target); err != nil {
+			die("cp: %v; nothing was changed", err)
+		}
 		srcDir = target
 		for _, re := range entriesForSubtree(srcM, srcSub) {
 			cp := *re.entry
@@ -595,7 +614,11 @@ func cpMultiDest(src string, dests []string) {
 				continue
 			}
 			c4mFile, sub := splitC4mPath(d)
-			if m, err := loadDestination(c4mFile); err == nil && c4mFolderExists(c4mFile, m, sub) {
+			m, err := loadDestination(c4mFile)
+			if err == nil {
+				err = new(lister).openTo(m, sub)
+			}
+			if err == nil && c4mFolderExists(c4mFile, m, sub) {
 				dests[i] = c4mFile + ":" + underItsName(sub, info.Name())
 			}
 		}
@@ -780,7 +803,8 @@ func graftEntries(m *c4m.Manifest, dstSub string, srcDir *c4m.Entry, block []*c4
 		cp.Depth -= block[0].Depth
 		copies[i] = &cp
 	}
-	parent, err := ensureDirPath(m, dstSub, srcDir)
+	l := new(lister)
+	parent, err := ensureDirPath(m, dstSub, srcDir, l)
 	if err != nil {
 		return err
 	}
@@ -804,7 +828,7 @@ func graftEntries(m *c4m.Manifest, dstSub string, srcDir *c4m.Entry, block []*c4
 	}
 	touched := []*c4m.Entry{parent}
 	for _, sub := range splitTopLevel(copies) {
-		t, err := mergeSubtree(m, parent, sub)
+		t, err := mergeSubtree(m, parent, sub, l)
 		if err != nil {
 			return err
 		}
@@ -816,7 +840,8 @@ func graftEntries(m *c4m.Manifest, dstSub string, srcDir *c4m.Entry, block []*c4
 
 // ensureDirPath returns the folder dstSub names in m, creating any part of
 // the path that is missing, as graftEntries describes. "" is the root (nil).
-func ensureDirPath(m *c4m.Manifest, dstSub string, srcDir *c4m.Entry) (*c4m.Entry, error) {
+// Each folder on the way, and dstSub itself, is opened (lister).
+func ensureDirPath(m *c4m.Manifest, dstSub string, srcDir *c4m.Entry, l *lister) (*c4m.Entry, error) {
 	dstSub = strings.Trim(dstSub, "/")
 	if dstSub == "" {
 		return nil, nil
@@ -825,6 +850,9 @@ func ensureDirPath(m *c4m.Manifest, dstSub string, srcDir *c4m.Entry) (*c4m.Entr
 	var parent *c4m.Entry
 	for i, part := range parts {
 		if e := childNamed(m, parent, part+"/"); e != nil {
+			if err := l.open(m, e); err != nil {
+				return nil, err
+			}
 			parent = e
 			continue
 		}
@@ -848,7 +876,7 @@ func ensureDirPath(m *c4m.Manifest, dstSub string, srcDir *c4m.Entry) (*c4m.Entr
 // mergeSubtree puts sub (an entry and its descendants, top at depth 0)
 // under parent, as graftEntries describes, and returns the folders whose
 // listings changed.
-func mergeSubtree(m *c4m.Manifest, parent *c4m.Entry, sub []*c4m.Entry) ([]*c4m.Entry, error) {
+func mergeSubtree(m *c4m.Manifest, parent *c4m.Entry, sub []*c4m.Entry, l *lister) ([]*c4m.Entry, error) {
 	top := sub[0]
 	other := strings.TrimSuffix(top.Name, "/")
 	if !top.IsDir() {
@@ -860,13 +888,32 @@ func mergeSubtree(m *c4m.Manifest, parent *c4m.Entry, sub []*c4m.Entry) ([]*c4m.
 
 	existing := childNamed(m, parent, top.Name)
 	if existing != nil && existing.IsDir() {
-		touched := []*c4m.Entry{existing}
+		// One folder, by C4 ID: there is nothing to merge, and nothing to
+		// read where either is one line.
+		oneLine := len(sub) == 1 && !top.C4ID.IsNil() && top.C4ID != emptyID
+		if (oneLine || isOneLine(m, existing)) && top.C4ID == existing.C4ID {
+			return nil, nil
+		}
+		if err := l.open(m, existing); err != nil {
+			return nil, err
+		}
 		rest := sub[1:]
+		if oneLine {
+			listing, err := l.listing(m.EntryPath(existing), top.C4ID)
+			if err != nil {
+				return nil, err
+			}
+			rest = listing.Entries
+			for _, e := range rest {
+				e.Depth = 1
+			}
+		}
+		touched := []*c4m.Entry{existing}
 		for _, e := range rest {
 			e.Depth--
 		}
 		for _, child := range splitTopLevel(rest) {
-			t, err := mergeSubtree(m, existing, child)
+			t, err := mergeSubtree(m, existing, child, l)
 			if err != nil {
 				return nil, err
 			}
@@ -1036,7 +1083,7 @@ func doExtractEntry(store interface {
 
 	rc, err := store.Open(e.C4ID)
 	if err != nil {
-		return fmt.Errorf("content not found for %s (%s)", e.Name, e.C4ID)
+		return contentNotHere(e.Name, e.C4ID, err)
 	}
 	defer rc.Close()
 

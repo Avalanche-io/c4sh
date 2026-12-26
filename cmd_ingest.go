@@ -160,6 +160,8 @@ func reportUnheld(file string, s c4store.Store) int {
 			n++
 		}
 	}
+	// What a folder given as one line holds is needed too (poolManifest).
+	(&lister{s: s, opened: true}).openUnder(m, nil)
 	for _, e := range m.Entries {
 		if e.C4ID.IsNil() {
 			continue

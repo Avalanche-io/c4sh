@@ -63,7 +63,7 @@ func runPool(args []string) {
 	}
 
 	for _, miss := range res.MissingEntries {
-		fmt.Fprintf(os.Stderr, "c4sh: pool: missing %s\n", miss)
+		fmt.Fprintf(os.Stderr, "c4sh: pool: %s\n", miss)
 	}
 	fmt.Printf("Pool: %d objects copied, %d skipped, %d missing\n", res.Copied, res.Skipped, res.Missing)
 	if res.Missing > 0 {
@@ -91,7 +91,7 @@ func poolManifest(m *c4m.Manifest, src c4store.Store, c4mPath, outDir string) (p
 
 	// bundle copies one object into the bundle's store, or counts it
 	// missing under name (its path in the c4m).
-	bundle := func(id c4.ID, name string) error {
+	bundle := func(id c4.ID, what, name string) error {
 		if seen[id] {
 			return nil
 		}
@@ -103,7 +103,9 @@ func poolManifest(m *c4m.Manifest, src c4store.Store, c4mPath, outDir string) (p
 		rc, err := checked.Open(id)
 		if err != nil {
 			res.Missing++
-			res.MissingEntries = append(res.MissingEntries, name+" "+id.String())
+			no := contentNotHere(name, id, err)
+			no.what = what
+			res.MissingEntries = append(res.MissingEntries, no.Error())
 			return nil
 		}
 		defer rc.Close()
@@ -119,12 +121,25 @@ func poolManifest(m *c4m.Manifest, src c4store.Store, c4mPath, outDir string) (p
 		return nil
 	}
 
+	// The bundle holds what every folder holds. A folder the c4m gives as
+	// one line is opened to find it, and its listing goes in too, since
+	// the c4m in the bundle still has it as one line. A listing that isn't
+	// local is counted missing. Through 1.0.28 such a folder's listing
+	// went in and its files didn't, with "0 missing", and extract.sh
+	// wrote the folder empty.
+	m = m.Copy()
+	opened, _ := (&lister{s: src, opened: true}).openUnder(m, nil)
+
 	for _, e := range m.Entries {
 		if e.C4ID.IsNil() {
 			continue
 		}
-		if poolNeedsObject(m, e) {
-			if err := bundle(e.C4ID, strings.TrimSuffix(m.EntryPath(e), "/")); err != nil {
+		if opened[e] || poolNeedsObject(m, e) {
+			what := "content"
+			if e.IsDir() || e.IsSequence {
+				what = "listing" // a range's ID list names its frames as a listing does
+			}
+			if err := bundle(e.C4ID, what, m.EntryPath(e)); err != nil {
 				return res, err
 			}
 		}
@@ -138,7 +153,7 @@ func poolManifest(m *c4m.Manifest, src c4store.Store, c4mPath, outDir string) (p
 			if f.C4ID.IsNil() {
 				continue
 			}
-			if err := bundle(f.C4ID, path.Join(dir, f.Name)); err != nil {
+			if err := bundle(f.C4ID, "content", path.Join(dir, f.Name)); err != nil {
 				return res, err
 			}
 		}

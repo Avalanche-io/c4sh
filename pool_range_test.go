@@ -143,7 +143,7 @@ func TestPoolNamesAMissingFrameAndExits1(t *testing.T) {
 			if !strings.Contains(out, "1 missing") {
 				t.Errorf("pool output %q, want 1 missing", out)
 			}
-			if !strings.Contains(out, "missing shot/f.0002.exr "+frames[1].String()) {
+			if !strings.Contains(out, "shot/f.0002.exr: content not local: "+frames[1].String()) {
 				t.Errorf("pool output %q does not name shot/f.0002.exr and its C4 ID", out)
 			}
 			b, _ := c4store.NewTreeStore(filepath.Join(bundle, "store"))
@@ -185,7 +185,7 @@ func TestPoolWithoutARangesIDListNamesOnlyTheList(t *testing.T) {
 	if code != 1 {
 		t.Errorf("pool: exit %d, want 1:\n%s", code, out)
 	}
-	want := "missing " + strings.TrimSuffix(m.EntryPath(seq), "/") + " " + seq.C4ID.String()
+	want := m.EntryPath(seq) + ": listing not local: " + seq.C4ID.String()
 	if !strings.Contains(out, "1 missing") || !strings.Contains(out, want) {
 		t.Errorf("pool output %q, want 1 missing, naming %q", out, want)
 	}

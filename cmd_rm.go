@@ -70,6 +70,13 @@ func runRm(args []string) {
 		subPaths = append(subPaths, sub)
 	}
 
+	l := new(lister)
+	for _, sub := range subPaths {
+		if err := l.openTo(m, sub); err != nil {
+			die("rm: %v; nothing was changed", err)
+		}
+	}
+
 	modified, rmErrs := rmEntries(m, subPaths, recursive, force)
 	errs += rmErrs
 

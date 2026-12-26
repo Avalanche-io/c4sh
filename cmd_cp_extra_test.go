@@ -93,7 +93,7 @@ func (m *mockStoreNoRoot) Create(id c4.ID) (io.WriteCloser, error) {
 func TestEnsureDirPath(t *testing.T) {
 	t.Run("single level", func(t *testing.T) {
 		m := c4m.NewManifest()
-		ensureDirPath(m, "src/", nil)
+		ensureDirPath(m, "src/", nil, new(lister))
 
 		found := false
 		for _, e := range m.Entries {
@@ -108,7 +108,7 @@ func TestEnsureDirPath(t *testing.T) {
 
 	t.Run("nested path", func(t *testing.T) {
 		m := c4m.NewManifest()
-		ensureDirPath(m, "a/b/c/", nil)
+		ensureDirPath(m, "a/b/c/", nil, new(lister))
 
 		wantDirs := map[string]int{"a/": 0, "b/": 1, "c/": 2}
 		for _, e := range m.Entries {
@@ -141,7 +141,7 @@ func TestEnsureDirPath(t *testing.T) {
 		m.SortEntries()
 
 		countBefore := len(m.Entries)
-		ensureDirPath(m, "src/lib/", nil)
+		ensureDirPath(m, "src/lib/", nil, new(lister))
 
 		// Should add lib/ but not re-add src/
 		if len(m.Entries) != countBefore+1 {
@@ -261,8 +261,8 @@ func TestDoExtractEntry_MissingContent(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for missing content")
 	}
-	if !strings.Contains(err.Error(), "content not found") {
-		t.Errorf("error = %q, want 'content not found'", err)
+	if !strings.Contains(err.Error(), "content not local: ") {
+		t.Errorf("error = %q, want 'content not local'", err)
 	}
 }
 

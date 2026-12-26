@@ -49,6 +49,14 @@ func runMv(args []string) {
 		die("mv: %v", err)
 	}
 
+	// The folder it leaves and the one it goes into are changed, so they
+	// are opened. A folder that moves is not: it keeps its line.
+	l := new(lister)
+	for _, err := range []error{l.openTo(m, srcSub), l.openAt(m, dstSub)} {
+		if err != nil {
+			die("mv: %v; nothing was changed", err)
+		}
+	}
 	if err := mvEntry(m, srcSub, dstSub); err != nil {
 		die("mv: %v", err)
 	}

@@ -39,6 +39,9 @@ func runComplete(args []string) {
 		lookupDir = cur.Resolve(filepath.Dir(partial))
 	}
 
+	if new(lister).openAt(m, lookupDir) != nil {
+		return // nothing to offer; the command itself will say why
+	}
 	entries := entriesAtPath(m, lookupDir)
 
 	base := filepath.Base(partial)

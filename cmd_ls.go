@@ -59,6 +59,9 @@ func runLs(args []string) {
 				fmt.Fprintf(os.Stderr, "c4sh: ls: %v\n", err)
 				osExit(1)
 			}
+			if err := new(lister).openAt(m, cur.CWD); err != nil {
+				die("ls: %v", err)
+			}
 			entries := entriesAtPath(m, cur.CWD)
 			printEntries(entries, longFormat, showAll, onePerLine, showIDs)
 			return
@@ -143,6 +146,10 @@ func listPathTo(w io.Writer, m *c4m.Manifest, subPath string, long, showAll, one
 	if subPath == "" {
 		printEntriesTo(w, m.Root(), long, showAll, onePerLine, false, showIDs)
 		return nil
+	}
+
+	if err := new(lister).openAt(m, subPath); err != nil {
+		return err
 	}
 
 	// Try as a directory first (with trailing /)

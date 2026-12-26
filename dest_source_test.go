@@ -70,7 +70,7 @@ func TestCpReadsTheDestinationAsASource(t *testing.T) {
 		{"a file moved to a new name", map[string]string{"a.txt": "A\n"}, map[string]string{"b.txt": "A\n"}, 0, ""},
 		{"two names swapped", map[string]string{"a.txt": "A\n", "b.txt": "B\n"}, map[string]string{"a.txt": "B\n", "b.txt": "A\n"}, 0, ""},
 		{"three names rotated", map[string]string{"a.txt": "A\n", "b.txt": "B\n", "c.txt": "C\n"}, map[string]string{"a.txt": "C\n", "b.txt": "A\n", "c.txt": "B\n"}, 0, ""},
-		{"content in neither the folder nor the store", map[string]string{"a.txt": "A\n"}, map[string]string{"a.txt": "A\n", "n.txt": "N\n"}, 1, "missing"},
+		{"content in neither the folder nor the store", map[string]string{"a.txt": "A\n"}, map[string]string{"a.txt": "A\n", "n.txt": "N\n"}, 1, "content not local: "},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newBaseRun(t)

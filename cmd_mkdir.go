@@ -69,6 +69,10 @@ func runMkdir(args []string) {
 		// Normalize: remove trailing slash for splitting
 		clean := strings.TrimSuffix(subPath, "/")
 
+		if err := new(lister).openTo(m, clean); err != nil {
+			die("mkdir: %v; nothing was changed", err)
+		}
+
 		if parents {
 			// Create all path components as needed
 			if mkdirAll(m, clean) {

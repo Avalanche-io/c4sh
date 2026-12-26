@@ -2,6 +2,44 @@
 
 ## 1.0.29
 
+- ⚠ **Adding something to a folder a c4m gives as one line erased the rest
+  of the folder from the c4m.** A c4m can hold a folder as its C4 ID with
+  nothing listed under it, as `c4 cat ID` prints a stored description. In
+  every release through 1.0.28 c4sh took such a folder for an empty one,
+  exit 0, with nothing said:
+
+  | Command                                                       | What it did                                                |
+  | ------------------------------------------------------------- | ---------------------------------------------------------- |
+  | `cp FILE X.c4m:sub/`, `cp DIR/ X.c4m:`, `mv` or `mkdir` in it | saved the c4m with `sub/` holding only what was put there  |
+  | `cp X.c4m:sub DIR`, `cp X.c4m:sub Y.c4m:`                     | made an empty folder, an empty c4m                         |
+  | `ls X.c4m:sub/`                                               | listed nothing                                             |
+  | `pool`                                                        | said "0 missing"; the folder's files weren't in the bundle |
+  | `cp`, `mv` and `rm` of `X.c4m:sub/FILE`                       | "not found", exit 1                                        |
+
+  `c4 patch` of a c4m edited that way then removed those files from a
+  folder. **If you have edited a c4m that `c4 cat ID` printed, check it.** A
+  c4m made by `c4 id` or by `c4sh cp` lists every folder and was never
+  affected.
+
+  **Local work needs nothing new.** `c4 id -s` stores every folder's
+  listing, and c4sh now reads the ones it needs and says nothing. An edit
+  opens the folders on the way to it; every other line stays as it was. No
+  file's content is needed, except where it always was.
+
+  A c4m that came from elsewhere may be ahead of its listings. A command
+  that needs one then stops, exit 1, with the c4m as it was:
+  `c4sh: cp: sub/: listing not local: c4…; nothing was changed`.
+
+- What isn't local is said in `c4`'s words. A script that matches these
+  messages needs changing; exit codes are as they were.
+
+  | Command | 1.0.28                               | now                             |
+  | ------- | ------------------------------------ | ------------------------------- |
+  | `cat`   | `b: content not in store` and advice | `b: content not local: c4…`     |
+  | `cp`    | `missing content c4…`                | `sub/b: content not local: c4…` |
+  | `cp`    | `content not found for b (c4…)`      | `b: content not local: c4…`     |
+  | `pool`  | `missing sub/b c4…`                  | `sub/b: content not local: c4…` |
+
 - `c4sh cp EMPTY/ x.c4m: new/`, an empty folder copied to a c4m and to one
   or more folders, makes the folders, as `cp -R` does. Through 1.0.28 it
   wrote the c4m, made no `new/`, and exited 0. The same held for
